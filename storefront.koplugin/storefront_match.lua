@@ -14,45 +14,7 @@ if not ok_log then StorefrontLogger = { action = function() end, info = function
 
 local Matcher = {}
 
-Matcher.CORE_KOREADER_PLUGINS = {
-    ["archiveviewer.koplugin"] = true,
-    ["autodim.koplugin"] = true,
-    ["autostandby.koplugin"] = true,
-    ["autosuspend.koplugin"] = true,
-    ["autoturn.koplugin"] = true,
-    ["autowarmth.koplugin"] = true,
-    ["batterystat.koplugin"] = true,
-    ["bookshortcuts.koplugin"] = true,
-    ["calibre.koplugin"] = true,
-    ["cloudstorage.koplugin"] = true,
-    ["coverbrowser.koplugin"] = true,
-    ["coverimage.koplugin"] = true,
-    ["docsettingtweak.koplugin"] = true,
-    ["exporter.koplugin"] = true,
-    ["externalkeyboard.koplugin"] = true,
-    ["gestures.koplugin"] = true,
-    ["hello.koplugin"] = true,
-    ["hotkeys.koplugin"] = true,
-    ["httpinspector.koplugin"] = true,
-    ["japanese.koplugin"] = true,
-    ["keepalive.koplugin"] = true,
-    ["kosync.koplugin"] = true,
-    ["movetoarchive.koplugin"] = true,
-    ["newsdownloader.koplugin"] = true,
-    ["opds.koplugin"] = true,
-    ["perceptionexpander.koplugin"] = true,
-    ["profiles.koplugin"] = true,
-    ["qrclipboard.koplugin"] = true,
-    ["readtimer.koplugin"] = true,
-    ["ssh.koplugin"] = true,
-    ["statistics.koplugin"] = true,
-    ["systemstat.koplugin"] = true,
-    ["terminal.koplugin"] = true,
-    ["texteditor.koplugin"] = true,
-    ["timesync.koplugin"] = true,
-    ["vocabbuilder.koplugin"] = true,
-    ["wallabag.koplugin"] = true,
-}
+Matcher.CORE_KOREADER_PLUGINS = require("storefront_core_plugins")
 
 function Matcher.isDefaultPlugin(plugin, maybe_plugin, StorefrontRef)
     -- Normalize arguments: extract the actual plugin table or string

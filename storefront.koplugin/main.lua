@@ -11535,12 +11535,8 @@ end
 
 
 
-function Storefront:onReaderReady(ui)
-    self.ui = ui
-    if self.ui and self.ui.registerModule and not self.ui._sf_module_registered then
-        self.ui._sf_module_registered = true
-        pcall(self.ui.registerModule, self.ui, "storefront", self, true)
-    end
+--- Installs the Memory Conductor hooks and registers Storefront's reclaim profile.
+function Storefront:registerWithConductor()
     pcall(function()
         local ok_cond, Conductor = pcall(require, "storefront_conductor")
         if ok_cond and Conductor then
@@ -11588,6 +11584,15 @@ function Storefront:onReaderReady(ui)
     end)
 end
 
+function Storefront:onReaderReady(ui)
+    self.ui = ui
+    if self.ui and self.ui.registerModule and not self.ui._sf_module_registered then
+        self.ui._sf_module_registered = true
+        pcall(self.ui.registerModule, self.ui, "storefront", self, true)
+    end
+    self:registerWithConductor()
+end
+
 function Storefront:init()
     Localization:ensureInit(self.path)
     if not _G.G_session_init_done then
@@ -11625,51 +11630,7 @@ function Storefront:init()
         self.ui._sf_module_registered = true
         pcall(self.ui.registerModule, self.ui, "storefront", self, true)
     end
-    pcall(function()
-        local ok_cond, Conductor = pcall(require, "storefront_conductor")
-        if ok_cond and Conductor then
-            Conductor.installHooks()
-            Conductor.registerPlugin({
-                plugin = "storefront",
-                is_foreground = function()
-                    local inst = Storefront.instance or Storefront
-                    return inst and inst.browser_menu ~= nil
-                end,
-                on_reclaim = function(level)
-                    local inst = Storefront.instance or Storefront
-                    if inst and inst.browser_menu ~= nil then
-                        return
-                    end
-                    pcall(function()
-                        local ok_ss, StorefrontScreensavers = pcall(require, "storefront_screensavers_ui")
-                        if ok_ss and StorefrontScreensavers and StorefrontScreensavers.invalidateMemCache then
-                            StorefrontScreensavers.invalidateMemCache()
-                        end
-                    end)
-                    pcall(function()
-                        local ok_c, CacheMod = pcall(require, "storefront_cache")
-                        if ok_c and CacheMod and CacheMod.purgeMem then
-                            CacheMod.purgeMem()
-                        end
-                    end)
-                end,
-                on_cancel_bg = function()
-                    pcall(function()
-                        local ok_cat, CatalogClient = pcall(require, "storefront_net_catalog")
-                        if ok_cat and CatalogClient and CatalogClient.cancelCatalogFetch then
-                            CatalogClient.cancelCatalogFetch()
-                        end
-                    end)
-                    pcall(function()
-                        local ok_rat, StorefrontRatings = pcall(require, "storefront_ratings")
-                        if ok_rat and StorefrontRatings and StorefrontRatings.cancelPendingRequests then
-                            StorefrontRatings.cancelPendingRequests()
-                        end
-                    end)
-                end,
-            })
-        end
-    end)
+    self:registerWithConductor()
     pcall(function()
         local UIManager = require("ui/uimanager")
         if UIManager and UIManager.event_hook and UIManager.event_hook.registerWidget and not UIManager._sf_event_hooked then

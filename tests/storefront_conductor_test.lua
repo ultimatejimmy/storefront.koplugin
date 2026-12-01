@@ -376,6 +376,8 @@ do
 
     -- Simulate a leaked PID that actually exited without caller polling -> probe reaps it automatically
     running_pids[pid] = nil
+    check("Kernel probe is throttled within 0.25s of the last one", Conductor.getActiveSubprocessCount() == 1)
+    fake_t = 1180.3
     check("pruneStaleSubprocesses reaps finished PID via live kernel probe", Conductor.getActiveSubprocessCount() == 0)
 
     -- Now start another PID and finish it via isSubProcessDone -> test post-subprocess cooldown
@@ -486,6 +488,295 @@ do
     check("dedupe_key coalesces duplicate pending tasks", inbox_runs == 1 and stats.slots_deduplicated == 1)
     check("getStats tracks completed slots", stats.slots_completed == 2)
     os.remove(tmp_mem)
+end
+
+-- ----------------------------------------------------
+-- Shared helpers: call scheduleIn from fake source files
+-- ----------------------------------------------------
+local compile = loadstring or load
+
+-- Calls ui:scheduleIn directly from a plugin file
+local plugin_schedule = assert(compile([[
+    local ui, delay, action, arg = ...
+    ui:scheduleIn(delay, action, arg)
+    return true
+]], "@/x/plugins/xray.koplugin/main.lua"))
+
+local function writeMeminfo(path, content)
+    local f = assert(io.open(path, "w"))
+    f:write(content)
+    f:close()
+    Conductor.setMeminfoPath(path)
+end
+
+local HEALTHY_MEM = "MemTotal: 524288 kB\nMemAvailable: 120000 kB\n"
+local CRITICAL_MEM = "MemTotal: 247852 kB\nMemFree: 15360 kB\nBuffers: 0 kB\nCached: 0 kB\n"
+
+-- Fires the most recently scheduled UIManager timer
+local function fireLastTimer()
+    local entry = table.remove(scheduled_timers)
+    entry.action()
+end
+
+local function resetScenario(meminfo)
+    Conductor._resetForTests()
+    scheduled_timers = {}
+    mock_uimanager._window_stack = {}
+    local path = "/tmp/test_conductor_scenario.txt"
+    writeMeminfo(path, meminfo or HEALTHY_MEM)
+    return path
+end
+
+-- ----------------------------------------------------
+-- Test 10: Only the direct caller owns a timer
+-- ----------------------------------------------------
+do
+    local path = resetScenario()
+    local core_schedule = assert(compile([[
+        local ui, action = ...
+        ui:scheduleIn(3, action)
+        return true
+    ]], "@/x/frontend/ui/widget/notification.lua"))
+    local plugin_shows_widget = assert(compile([[
+        local core, ui, action = ...
+        core(ui, action)
+        return true
+    ]], "@/x/plugins/xray.koplugin/main.lua"))
+    local plugin_pcall = assert(compile([[
+        local ui, action = ...
+        pcall(ui.scheduleIn, ui, 3, action)
+        return true
+    ]], "@/x/plugins/xray.koplugin/main.lua"))
+
+    local function close_notification() end
+    plugin_shows_widget(core_schedule, mock_uimanager, close_notification)
+    check("Core timer created inside a plugin stack passes through", scheduled_timers[#scheduled_timers].action == close_notification)
+
+    local function plugin_timer() end
+    plugin_schedule(mock_uimanager, 3, plugin_timer)
+    check("Direct plugin timer is intercepted", scheduled_timers[#scheduled_timers].action ~= plugin_timer)
+
+    plugin_pcall(mock_uimanager, plugin_timer)
+    check("Plugin timer scheduled through pcall is still attributed", scheduled_timers[#scheduled_timers].action ~= plugin_timer)
+    os.remove(path)
+end
+
+-- ----------------------------------------------------
+-- Test 11: Intercepted timers survive suspend
+-- ----------------------------------------------------
+do
+    local path = resetScenario()
+    local blocker_cancelled = false
+    Conductor.requestSlot({
+        plugin = "backup",
+        priority = "idle_bg",
+        run = function() end,
+        cancel = function() blocker_cancelled = true end,
+    })
+
+    local ran_before, ran_during = 0, 0
+    plugin_schedule(mock_uimanager, 3, function() ran_before = ran_before + 1 end)
+    fireLastTimer()
+    check("Plugin timer is serialized behind the active slot", ran_before == 0 and Conductor.getMemoryStatus().queue_depth == 1)
+
+    plugin_schedule(mock_uimanager, 3, function() ran_during = ran_during + 1 end)
+    local late_timer = table.remove(scheduled_timers)
+    Conductor.onSuspend()
+    late_timer.action()
+    flushTimers()
+    check("Suspend cancels the active idle task", blocker_cancelled == true)
+    check("Suspend keeps intercepted timers queued", Conductor.getMemoryStatus().queue_depth == 2 and ran_before == 0 and ran_during == 0)
+    check("Suspend does not reject intercepted timers", Conductor.getStats().slots_rejected_suspended == 0)
+
+    Conductor.onResume()
+    flushTimers()
+    check("Intercepted timers run after resume", ran_before == 1 and ran_during == 1)
+    os.remove(path)
+end
+
+-- ----------------------------------------------------
+-- Test 12: Low memory defers intercepted timers instead of dropping them
+-- ----------------------------------------------------
+do
+    local path = resetScenario(CRITICAL_MEM)
+    local fake_t = 3000
+    Conductor.setClock(function() return fake_t end)
+
+    local runs = 0
+    plugin_schedule(mock_uimanager, 3, function() runs = runs + 1 end)
+    fireLastTimer()
+    check("Critical memory defers an intercepted timer", runs == 0 and Conductor.getStats().slots_deferred_low_mem == 1)
+
+    local other_ran = false
+    Conductor.requestSlot({
+        plugin = "sink",
+        priority = "interactive_bg",
+        min_free_kb = 0,
+        sync = true,
+        run = function() other_ran = true end,
+    })
+    check("A deferred timer does not block other work", other_ran == true)
+    check("Backoff holds the deferred timer until time passes", runs == 0 and Conductor.getStats().slots_deferred_low_mem == 1)
+
+    for _ = 1, 10 do
+        if runs > 0 then break end
+        fake_t = fake_t + 10
+        flushTimers(1)
+    end
+    local stats = Conductor.getStats()
+    check("Deferred timer runs after 3 deferrals", runs == 1 and stats.slots_deferred_low_mem == 3)
+    check("Deferred timer is never counted as rejected", stats.slots_rejected_low_mem == 0)
+    os.remove(path)
+end
+
+-- ----------------------------------------------------
+-- Test 13: Lease expiry cancels the task; manual cancel stays targeted
+-- ----------------------------------------------------
+do
+    local path = resetScenario()
+    local fake_t = 4000
+    Conductor.setClock(function() return fake_t end)
+
+    local task_cancels, plugin_cancels, late_done = 0, 0, nil
+    Conductor.registerPlugin({
+        plugin = "sink",
+        on_cancel_bg = function() plugin_cancels = plugin_cancels + 1 end,
+    })
+    Conductor.requestSlot({
+        plugin = "sink",
+        priority = "idle_bg",
+        lease_s = 10,
+        run = function(done) late_done = done end,
+        cancel = function()
+            task_cancels = task_cancels + 1
+            late_done() -- re-entrant done() must be harmless
+        end,
+    })
+    fake_t = 4011
+    flushTimers(1, 10)
+    local stats = Conductor.getStats()
+    check("Lease expiry cancels the task and the plugin's background work", task_cancels == 1 and plugin_cancels == 1)
+    check("Lease expiry is counted once and not as a completion", stats.lease_expirations == 1 and stats.slots_completed == 0)
+
+    local handle = Conductor.requestSlot({
+        plugin = "sink",
+        priority = "idle_bg",
+        run = function() end,
+        cancel = function() task_cancels = task_cancels + 1 end,
+    })
+    flushTimers(5)
+    handle.cancel()
+    handle.cancel()
+    check("handle.cancel cancels only its own task, once", task_cancels == 2 and plugin_cancels == 1)
+    os.remove(path)
+end
+
+-- ----------------------------------------------------
+-- Test 14: Sync tasks create no lease timers
+-- ----------------------------------------------------
+do
+    local path = resetScenario()
+    for _, priority in ipairs({ "idle_bg", "foreground" }) do
+        Conductor.requestSlot({
+            plugin = "sink",
+            priority = priority,
+            sync = true,
+            lease_s = 99,
+            run = function() end,
+        })
+    end
+    local lease_timers = 0
+    for _, entry in ipairs(scheduled_timers) do
+        if entry.delay == 99 then lease_timers = lease_timers + 1 end
+    end
+    check("Sync tasks schedule no lease timer", lease_timers == 0)
+    os.remove(path)
+end
+
+-- ----------------------------------------------------
+-- Test 15: Repeated timer keeps the latest arguments
+-- ----------------------------------------------------
+do
+    local path = resetScenario()
+    local blocker_done
+    Conductor.requestSlot({
+        plugin = "backup",
+        priority = "idle_bg",
+        run = function(done) blocker_done = done end,
+    })
+    local seen = {}
+    local function record(value) table.insert(seen, value) end
+    plugin_schedule(mock_uimanager, 3, record, "old")
+    fireLastTimer()
+    plugin_schedule(mock_uimanager, 3, record, "new")
+    fireLastTimer()
+    blocker_done()
+    flushTimers()
+    check("Deduplicated timer runs once with the latest arguments", #seen == 1 and seen[1] == "new")
+    os.remove(path)
+end
+
+-- ----------------------------------------------------
+-- Test 16: Threshold caching, single reclaim, window token matching
+-- ----------------------------------------------------
+do
+    local path = resetScenario()
+    local utils = require("storefront_utils")
+    local orig_isLow = utils.isLowMemoryDevice
+    local probes = 0
+    utils.isLowMemoryDevice = function(...)
+        probes = probes + 1
+        return orig_isLow(...)
+    end
+    Conductor.getThresholds()
+    Conductor.getThresholds()
+    Conductor.getThresholds()
+    check("getThresholds classifies the device once", probes == 1)
+    Conductor.setMeminfoPath(path)
+    Conductor.getThresholds()
+    check("setMeminfoPath invalidates the threshold cache", probes == 2)
+    utils.isLowMemoryDevice = orig_isLow
+
+    local orig_cache = package.loaded["storefront_cache"]
+    local purges = 0
+    local function purge() purges = purges + 1 end
+    package.loaded["storefront_cache"] = { purgeMem = purge }
+    Conductor.reclaimMemory("soft", nil, true)
+    check("Built-in profile covers an unregistered plugin", purges == 1)
+    Conductor.registerPlugin({ plugin = "storefront", on_reclaim = purge })
+    Conductor.reclaimMemory("soft", nil, true)
+    check("Registered plugin is reclaimed only once", purges == 2)
+    package.loaded["storefront_cache"] = orig_cache
+
+    mock_uimanager._window_stack = { { widget = { name = "kitchensink_dialog" } } }
+    check("Foreground check ignores a partial-word window name", Conductor.isPluginInForeground("sink") == false)
+    mock_uimanager._window_stack = { { widget = { name = "sink_dialog" } } }
+    check("Foreground check matches a whole token", Conductor.isPluginInForeground("sink") == true)
+    mock_uimanager._window_stack = {}
+    os.remove(path)
+end
+
+-- ----------------------------------------------------
+-- Test 17: KOReader's bundled plugins are never intercepted
+-- ----------------------------------------------------
+do
+    local path = resetScenario()
+    local body = [[
+        local ui, action = ...
+        ui:scheduleIn(3, action)
+        return true
+    ]]
+    local function isPassedThrough(plugin_dir)
+        local schedule = assert(compile(body, "@plugins/" .. plugin_dir .. "/main.lua"))
+        local function timer() end
+        schedule(mock_uimanager, timer)
+        return scheduled_timers[#scheduled_timers].action == timer
+    end
+    check("autosuspend timer passes through", isPassedThrough("autosuspend.koplugin"))
+    check("autoturn timer passes through", isPassedThrough("autoturn.koplugin"))
+    check("kosync timer passes through", isPassedThrough("kosync.koplugin"))
+    check("Third-party plugin timer is still intercepted", not isPassedThrough("xray.koplugin"))
+    os.remove(path)
 end
 
 print("=== Storefront Memory Conductor Tests Summary ===")

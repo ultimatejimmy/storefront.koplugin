@@ -9,6 +9,7 @@
 ---      across active containers when available RAM drops below safe thresholds.
 
 local logger = require("logger")
+local CORE_KOREADER_PLUGINS = require("storefront_core_plugins")
 
 local ok_log, StorefrontLogger = pcall(require, "storefront_logger")
 if not ok_log then StorefrontLogger = nil end
@@ -38,6 +39,9 @@ local MICRO_TIMER_THRESHOLD_S     = 0.25
 local STABILIZE_COOLDOWN_S        = 2.0
 local RECLAIM_SOFT_COOLDOWN_S     = 5.0
 local RECLAIM_CRITICAL_COOLDOWN_S = 10.0
+local PRUNE_INTERVAL_S            = 0.25
+local MAX_TRANSPARENT_DEFERRALS   = 3
+local DEFERRAL_BACKOFF_S          = 0.5
 
 local KNOWN_PREFIXES = {
     "storefront",
@@ -59,6 +63,8 @@ local _last_bg_finish_ts = 0
 local _last_stabilize_ts = -999
 local _last_soft_reclaim_ts = -999
 local _last_critical_reclaim_ts = -999
+local _last_prune_ts = -999
+local _thresholds_cache = {}
 
 local _seq = 0
 local _queue = {}
@@ -78,6 +84,7 @@ local function newStats()
         slots_completed = 0,
         slots_deduplicated = 0,
         slots_rejected_low_mem = 0,
+        slots_deferred_low_mem = 0,
         slots_rejected_suspended = 0,
         slots_preempted = 0,
         lease_expirations = 0,
@@ -180,6 +187,7 @@ end
 ---@param path string|nil
 function Conductor.setMeminfoPath(path)
     _meminfo_path_override = path
+    _thresholds_cache = {}
 end
 
 --- Overrides the monotonic clock function (primarily for unit tests).
@@ -215,11 +223,19 @@ end
 ---@return table { soft_min_free_kb: number, critical_min_free_kb: number, is_low_memory_device: boolean }
 function Conductor.getThresholds(meminfo_path)
     local path = meminfo_path or _meminfo_path_override
-    local utils = getUtils()
-    local is_low_dev = false
-    if utils and utils.isLowMemoryDevice then
-        local ok, res = pcall(utils.isLowMemoryDevice, path)
-        if ok then is_low_dev = (res == true) end
+    local cache_key = path or ""
+    -- Total RAM never changes, so classify the device once per meminfo path
+    local is_low_dev = _thresholds_cache[cache_key]
+    if is_low_dev == nil then
+        is_low_dev = false
+        local utils = getUtils()
+        if utils and utils.isLowMemoryDevice then
+            local ok, res = pcall(utils.isLowMemoryDevice, path)
+            if ok then
+                is_low_dev = (res == true)
+                _thresholds_cache[cache_key] = is_low_dev
+            end
+        end
     end
     if is_low_dev then
         return {
@@ -235,10 +251,28 @@ function Conductor.getThresholds(meminfo_path)
     }
 end
 
+--- Reads only the available RAM figure. Cheaper than getMemoryStatus() for
+--- internal decisions (no subprocess probing or stats snapshot).
+---@return number|nil available_kb
+local function readAvailableKb()
+    local utils = getUtils()
+    if not utils or not utils.getMemoryInfo then return nil end
+    local ok, res = pcall(utils.getMemoryInfo, _meminfo_path_override)
+    if ok and res then
+        return res.available_kb
+    end
+    return nil
+end
+
 --- Probes and prunes finished or hard-expired subprocesses without prematurely
 --- dropping active multi-minute transfers.
+--- The probe may reap a child before its owner polls it. That is safe: KOReader's
+--- isSubProcessDone also returns true when waitpid fails with ECHILD.
 local function pruneStaleSubprocesses()
+    if next(_active_subprocesses) == nil then return end
     local now = nowSeconds()
+    if now >= _last_prune_ts and (now - _last_prune_ts) < PRUNE_INTERVAL_S then return end
+    _last_prune_ts = now
     for pid, info in pairs(_active_subprocesses) do
         if info and info.started_at then
             local age = now - info.started_at
@@ -341,17 +375,24 @@ function Conductor.extractPluginFromSource(source)
     return nil
 end
 
---- Walks the Lua call stack to identify which plugin initiated the current call.
----@param max_depth number|nil
+--- Identifies which plugin made the current call.
+--- By default only the direct caller counts (ignoring Conductor and C frames), so a
+--- timer that core KOReader creates while a plugin is on the stack stays unattributed.
+--- With `deep`, returns the first plugin found anywhere up the stack (for explicit calls).
+---@param opts table|nil { deep?: boolean, max_depth?: number }
 ---@return string|nil
-function Conductor.identifyCallerPlugin(max_depth)
-    max_depth = max_depth or 10
+function Conductor.identifyCallerPlugin(opts)
+    local deep = opts and opts.deep
+    local max_depth = (opts and opts.max_depth) or 10
     for level = 2, max_depth do
         local info = debug.getinfo(level, "S")
         if not info then break end
-        local plugin_id = Conductor.extractPluginFromSource(info.source)
-        if plugin_id then
-            return plugin_id
+        local is_own = info.source and info.source:find("storefront_conductor%.lua")
+        if info.what ~= "C" and not is_own then
+            local plugin_id = Conductor.extractPluginFromSource(info.source)
+            if plugin_id or not deep then
+                return plugin_id
+            end
         end
     end
     return nil
@@ -372,20 +413,15 @@ function Conductor.isPluginInForeground(plugin_id)
         end
     end
 
-    if id_lower == "storefront" then
-        local main_mod = package.loaded["main"]
-        if type(main_mod) == "table" and main_mod.instance and main_mod.instance.browser_menu ~= nil then
-            return true
-        end
-    end
-
     local UIManager = getUIManager()
     if UIManager and type(UIManager._window_stack) == "table" then
+        -- Whole-token match, so "sink" does not claim a "kitchensink_dialog" window
+        local token_pattern = "%f[%w]" .. id_lower:gsub("%p", "%%%0") .. "%f[%W]"
         for _, entry in ipairs(UIManager._window_stack) do
             local widget = type(entry) == "table" and (entry.widget or entry) or nil
             if type(widget) == "table" then
                 local wname = tostring(widget.name or widget.id or widget._plugin_id or ""):lower()
-                if wname ~= "" and wname:find(id_lower, 1, true) then
+                if wname == id_lower or wname:find(token_pattern) then
                     return true
                 end
             end
@@ -424,7 +460,9 @@ end
 ---@param level string "soft"|"critical"
 ---@param exclude_plugin string|nil
 local function reclaimBuiltInProfiles(level, exclude_plugin)
-    if exclude_plugin ~= "storefront" and not Conductor.isPluginInForeground("storefront") then
+    -- A registered profile already handled its own caches via on_reclaim
+    if exclude_plugin ~= "storefront" and not _registered_plugins["storefront"]
+        and not Conductor.isPluginInForeground("storefront") then
         local cache_mod = package.loaded["storefront_cache"]
         if type(cache_mod) == "table" and type(cache_mod.purgeMem) == "function" then
             pcall(cache_mod.purgeMem)
@@ -434,7 +472,8 @@ local function reclaimBuiltInProfiles(level, exclude_plugin)
             pcall(ss_mod.invalidateMemCache)
         end
     end
-    if level == "critical" and exclude_plugin ~= "nimbus" and not Conductor.isPluginInForeground("nimbus") then
+    if level == "critical" and exclude_plugin ~= "nimbus" and not _registered_plugins["nimbus"]
+        and not Conductor.isPluginInForeground("nimbus") then
         local scanner_mod = package.loaded["nimbus_scanner"]
         if type(scanner_mod) == "table" and scanner_mod._mem_cache ~= nil then
             scanner_mod._mem_cache = nil
@@ -485,21 +524,17 @@ function Conductor.reclaimMemory(level, exclude_plugin, force)
     local now = nowSeconds()
 
     if not force then
-        if level == "soft" and (now - _last_soft_reclaim_ts) < RECLAIM_SOFT_COOLDOWN_S then
-            local status = Conductor.getMemoryStatus()
+        local last_ts, cooldown = _last_soft_reclaim_ts, RECLAIM_SOFT_COOLDOWN_S
+        if level == "critical" then
+            last_ts, cooldown = _last_critical_reclaim_ts, RECLAIM_CRITICAL_COOLDOWN_S
+        end
+        if (now - last_ts) < cooldown then
+            local available_kb = readAvailableKb()
             return {
                 level = level,
                 skipped = true,
-                before_avail_kb = status.available_kb,
-                after_avail_kb = status.available_kb,
-            }
-        elseif level == "critical" and (now - _last_critical_reclaim_ts) < RECLAIM_CRITICAL_COOLDOWN_S then
-            local status = Conductor.getMemoryStatus()
-            return {
-                level = level,
-                skipped = true,
-                before_avail_kb = status.available_kb,
-                after_avail_kb = status.available_kb,
+                before_avail_kb = available_kb,
+                after_avail_kb = available_kb,
             }
         end
     end
@@ -513,9 +548,9 @@ function Conductor.reclaimMemory(level, exclude_plugin, force)
     end
 
     local exclude_lower = exclude_plugin and tostring(exclude_plugin):lower() or nil
-    local before = Conductor.getMemoryStatus()
+    local before_avail_kb = readAvailableKb()
     logInfo(string.format("reclaimMemory(%s) triggered (avail=%s KB, heap=%d KB)",
-        level, tostring(before.available_kb), before.luajit_heap_kb))
+        level, tostring(before_avail_kb), math.floor(collectgarbage("count"))))
 
     -- 1. Invoke explicitly registered plugin reclaim callbacks
     for id, profile in pairs(_registered_plugins) do
@@ -549,15 +584,14 @@ function Conductor.reclaimMemory(level, exclude_plugin, force)
         collectgarbage("step", 200)
     end
 
-    local after = Conductor.getMemoryStatus()
     return {
         level = level,
-        before_avail_kb = before.available_kb,
-        after_avail_kb = after.available_kb,
+        before_avail_kb = before_avail_kb,
+        after_avail_kb = readAvailableKb(),
     }
 end
 
---- Stabilizes parent LuaJIT heap before fork() to prevent Copy-On-Write RAM duplication.
+--- Stabilizes parent LuaJIT heap before fork() to reduce Copy-On-Write RAM duplication.
 --- Debounced to avoid back-to-back full-heap GC sweeps when requestSlot({ subprocess = true })
 --- is immediately followed by ffiutil.runInSubProcess.
 ---@param caller_plugin string|nil
@@ -569,11 +603,11 @@ function Conductor.stabilizeBeforeFork(caller_plugin, force)
         return false
     end
     _last_stabilize_ts = now
-    local status = Conductor.getMemoryStatus()
-    if status.available_kb and status.available_kb < status.thresholds.soft_min_free_kb then
+    local available_kb = readAvailableKb()
+    if available_kb and available_kb < Conductor.getThresholds().soft_min_free_kb then
         Conductor.reclaimMemory("soft", caller_plugin)
     end
-    -- Zero out parent GC debt before fork() so parent doesn't dirty pages during child run
+    -- Shrink the parent heap at the moment of fork(); later parent GC can still dirty pages
     collectgarbage("collect")
     return true
 end
@@ -600,21 +634,45 @@ local function schedulePump(delay)
     end)
 end
 
+--- Stops the active background task and frees its slot.
+---@param task table
+---@param notify_plugin boolean Also run the owner's registered on_cancel_bg
+local function cancelActiveTask(task, notify_plugin)
+    if task.finished then return end
+    -- Mark first so a done() or cancel() made from inside the callbacks is a no-op.
+    -- _active_task stays set meanwhile so nothing new starts mid-cancellation.
+    task.finished = true
+    if type(task.cancel) == "function" then
+        pcall(task.cancel)
+    end
+    local reg = notify_plugin and task.plugin and _registered_plugins[task.plugin]
+    if reg and type(reg.on_cancel_bg) == "function" then
+        pcall(reg.on_cancel_bg)
+    end
+    if _active_task == task then
+        _active_task = nil
+    end
+    _last_bg_finish_ts = nowSeconds()
+end
+
 --- Cancels preemptible idle_bg tasks when a foreground task arrives under low memory.
 local function preemptIdleWork()
     if _active_task and _active_task.priority == "idle_bg" then
-        local task = _active_task
         _stats.slots_preempted = _stats.slots_preempted + 1
-        if type(task.cancel) == "function" then
-            pcall(task.cancel)
-        end
-        local reg = task.plugin and _registered_plugins[task.plugin]
-        if reg and type(reg.on_cancel_bg) == "function" then
-            pcall(reg.on_cancel_bg)
-        end
-        task.finished = true
-        _active_task = nil
+        cancelActiveTask(_active_task, true)
     end
+end
+
+--- Puts a transparent timer back at the end of its priority band with a backoff.
+---@param task table
+local function deferTask(task)
+    task.deferrals = (task.deferrals or 0) + 1
+    task.not_before = nowSeconds() + DEFERRAL_BACKOFF_S * task.deferrals
+    _seq = _seq + 1
+    task.seq = _seq
+    _stats.slots_deferred_low_mem = _stats.slots_deferred_low_mem + 1
+    table.insert(_queue, task)
+    sortQueue()
 end
 
 local function executeTask(task)
@@ -624,34 +682,43 @@ local function executeTask(task)
     end
 
     -- Check memory clearance for background tasks
-    local status = Conductor.getMemoryStatus()
-    local min_kb = task.min_free_kb
-    if min_kb == nil then
-        if task.priority == "idle_bg" then
-            min_kb = status.thresholds.soft_min_free_kb
-        elseif task.priority == "interactive_bg" then
-            min_kb = status.thresholds.critical_min_free_kb
-        else
-            min_kb = 0
+    if task.priority ~= "foreground" then
+        local thresholds = Conductor.getThresholds()
+        local critical_kb = thresholds.critical_min_free_kb
+        local min_kb = task.min_free_kb
+        if min_kb == nil then
+            min_kb = task.priority == "idle_bg" and thresholds.soft_min_free_kb or critical_kb
         end
-    end
+        local available_kb = min_kb > 0 and readAvailableKb() or nil
 
-    if task.priority ~= "foreground" and status.available_kb and min_kb > 0 and status.available_kb < min_kb then
-        Conductor.reclaimMemory("soft", task.plugin)
-        status = Conductor.getMemoryStatus()
-        if status.available_kb and status.available_kb < status.thresholds.critical_min_free_kb then
-            Conductor.reclaimMemory("critical", task.plugin)
-            status = Conductor.getMemoryStatus()
-        end
-        if status.available_kb and status.available_kb < status.thresholds.critical_min_free_kb and task.priority == "idle_bg" then
-            _stats.slots_rejected_low_mem = _stats.slots_rejected_low_mem + 1
-            logWarn(string.format("deferring/skipping %s:%s due to critical low memory (%d KB avail < %d KB)",
-                tostring(task.plugin), tostring(task.task), status.available_kb, status.thresholds.critical_min_free_kb))
-            if type(task.on_rejected) == "function" then
-                pcall(task.on_rejected, "low_memory")
+        if available_kb and available_kb < min_kb then
+            Conductor.reclaimMemory("soft", task.plugin)
+            available_kb = readAvailableKb()
+            if available_kb and available_kb < critical_kb then
+                Conductor.reclaimMemory("critical", task.plugin)
+                available_kb = readAvailableKb()
             end
-            schedulePump(0.1)
-            return
+            if available_kb and available_kb < critical_kb and task.priority == "idle_bg" then
+                local label = string.format("%s:%s (%d KB avail < %d KB)",
+                    tostring(task.plugin), tostring(task.task), available_kb, critical_kb)
+                if not task.transparent then
+                    _stats.slots_rejected_low_mem = _stats.slots_rejected_low_mem + 1
+                    logWarn("skipping " .. label .. " due to critical low memory")
+                    if type(task.on_rejected) == "function" then
+                        pcall(task.on_rejected, "low_memory")
+                    end
+                    schedulePump(0.1)
+                    return
+                end
+                -- Intercepted timers are never dropped: a self-rearming loop would die
+                if (task.deferrals or 0) < MAX_TRANSPARENT_DEFERRALS then
+                    deferTask(task)
+                    logDbg("deferring " .. label)
+                    schedulePump(0.1)
+                    return
+                end
+                logWarn("running " .. label .. " despite critical low memory after repeated deferrals")
+            end
         end
     end
 
@@ -672,7 +739,7 @@ local function executeTask(task)
             end
         end
         local fg_lease = tonumber(task.lease_s) or _slot_lease_s
-        if fg_lease > 0 then
+        if fg_lease > 0 and not task.sync then
             scheduleInternal(fg_lease, function()
                 if not fg_done_called then
                     fgDone()
@@ -693,7 +760,6 @@ local function executeTask(task)
 
     _active_task = task
     task.started_at = nowSeconds()
-    local lease_expired = false
 
     local function done()
         if task.finished then return end
@@ -704,13 +770,11 @@ local function executeTask(task)
         _stats.slots_completed = _stats.slots_completed + 1
         _last_bg_finish_ts = nowSeconds()
         collectgarbage("step", 100)
-        if not lease_expired then
-            schedulePump(math.max(0.05, _cooldown_s))
-        end
+        schedulePump(math.max(0.05, _cooldown_s))
     end
 
     local lease_s = tonumber(task.lease_s) or _slot_lease_s
-    if lease_s > 0 then
+    if lease_s > 0 and not task.sync then
         local function checkLease()
             if task.finished or _active_task ~= task then
                 return
@@ -720,12 +784,10 @@ local function executeTask(task)
                 scheduleInternal(lease_s, checkLease)
                 return
             end
-            lease_expired = true
             _stats.lease_expirations = _stats.lease_expirations + 1
-            logWarn(string.format("slot lease expired for %s:%s after %.1fs, releasing lock",
+            logWarn(string.format("slot lease expired for %s:%s after %.1fs, cancelling",
                 tostring(task.plugin), tostring(task.task), elapsed))
-            task.finished = true
-            _active_task = nil
+            cancelActiveTask(task, true)
             schedulePump(0.1)
         end
         scheduleInternal(lease_s, checkLease)
@@ -755,8 +817,22 @@ pumpQueue = function()
     end
     if #_queue == 0 then return end
 
+    -- Take the first task that is not waiting out a deferral backoff
     local now = nowSeconds()
-    local next_task = _queue[1]
+    local index, wait
+    for i, queued in ipairs(_queue) do
+        if queued.cancelled or not queued.not_before or queued.not_before <= now then
+            index = i
+            break
+        end
+        wait = math.min(wait or math.huge, queued.not_before - now)
+    end
+    if not index then
+        schedulePump(wait)
+        return
+    end
+
+    local next_task = _queue[index]
     if next_task.priority == "idle_bg" and _cooldown_s > 0 and _last_bg_finish_ts > 0 then
         local elapsed = now - _last_bg_finish_ts
         if elapsed < _cooldown_s then
@@ -765,7 +841,7 @@ pumpQueue = function()
         end
     end
 
-    table.remove(_queue, 1)
+    table.remove(_queue, index)
 
     if next_task.cancelled then
         schedulePump(0)
@@ -781,11 +857,8 @@ local function makeHandle(task)
         cancel = function()
             task.cancelled = true
             if _active_task == task then
-                if type(task.cancel) == "function" then
-                    pcall(task.cancel)
-                end
-                task.finished = true
-                _active_task = nil
+                -- The caller targeted this one task, so leave the plugin's other work alone
+                cancelActiveTask(task, false)
                 schedulePump(0.05)
             end
         end,
@@ -794,11 +867,13 @@ end
 
 --- Requests a managed execution slot from the Conductor.
 ---@param opts table { plugin?: string, task?: string, priority?: string, min_free_kb?: number, lease_s?: number, dedupe_key?: string, subprocess?: boolean, sync?: boolean, run: function(done), cancel?: function(), on_rejected?: function(reason) }
+--- `transparent` is set internally for intercepted timers, which are deferred but never dropped.
 ---@return table slot_handle { id: number, cancel: function() }
 function Conductor.requestSlot(opts)
     assert(type(opts) == "table" and type(opts.run) == "function", "Conductor.requestSlot requires opts.run function")
 
-    local plugin_id = (opts.plugin and tostring(opts.plugin):lower()) or Conductor.identifyCallerPlugin() or "unknown"
+    local plugin_id = (opts.plugin and tostring(opts.plugin):lower())
+        or Conductor.identifyCallerPlugin({ deep = true }) or "unknown"
     local priority = opts.priority or "idle_bg"
     if not PRIORITY_WEIGHT[priority] then
         priority = "idle_bg"
@@ -812,7 +887,7 @@ function Conductor.requestSlot(opts)
         return { id = 0, cancel = function() end }
     end
 
-    if _is_suspended and priority == "idle_bg" then
+    if _is_suspended and priority == "idle_bg" and not opts.transparent then
         _stats.slots_rejected_suspended = _stats.slots_rejected_suspended + 1
         if type(opts.on_rejected) == "function" then
             pcall(opts.on_rejected, "suspended")
@@ -826,6 +901,9 @@ function Conductor.requestSlot(opts)
         for _, existing in ipairs(_queue) do
             if not existing.cancelled and existing.dedupe_key == dedupe_key then
                 _stats.slots_deduplicated = _stats.slots_deduplicated + 1
+                if opts.transparent and existing.transparent then
+                    existing.run = opts.run -- latest timer arguments win
+                end
                 if weight > existing.weight then
                     existing.priority = priority
                     existing.weight = weight
@@ -853,6 +931,7 @@ function Conductor.requestSlot(opts)
         cancel = opts.cancel,
         on_rejected = opts.on_rejected,
         orig_action = opts._orig_action,
+        transparent = (opts.transparent == true),
         cancelled = false,
         finished = false,
     }
@@ -860,8 +939,8 @@ function Conductor.requestSlot(opts)
     local handle = makeHandle(task)
 
     if priority == "foreground" then
-        local status = Conductor.getMemoryStatus()
-        if status.available_kb and status.available_kb < status.thresholds.soft_min_free_kb then
+        local available_kb = readAvailableKb()
+        if available_kb and available_kb < Conductor.getThresholds().soft_min_free_kb then
             preemptIdleWork()
             Conductor.reclaimMemory("soft", plugin_id)
         end
@@ -885,16 +964,12 @@ end
 function Conductor.onSuspend()
     _is_suspended = true
     if _active_task and _active_task.priority == "idle_bg" then
-        if type(_active_task.cancel) == "function" then
-            pcall(_active_task.cancel)
-        end
-        _active_task.finished = true
-        _active_task = nil
+        cancelActiveTask(_active_task, true)
     end
-    -- Drop queued idle_bg tasks on suspend
+    -- Drop queued idle_bg API tasks on suspend; intercepted timers wait for resume
     for i = #_queue, 1, -1 do
         local t = _queue[i]
-        if t.priority == "idle_bg" then
+        if t.priority == "idle_bg" and not t.transparent then
             t.cancelled = true
             _stats.slots_rejected_suspended = _stats.slots_rejected_suspended + 1
             if type(t.on_rejected) == "function" then
@@ -939,13 +1014,15 @@ function Conductor.installHooks()
                 return orig_scheduleIn(self_ui, delay, action, ...)
             end
 
-            local num_delay = tonumber(delay) or 0
+            -- Pass through micro-timers, timers from KOReader itself or its bundled
+            -- plugins (sleep, page turns, sync), foreground plugins, and polling
+            -- timers from a plugin that owns an active subprocess.
+            if (tonumber(delay) or 0) <= MICRO_TIMER_THRESHOLD_S then
+                return orig_scheduleIn(self_ui, delay, action, ...)
+            end
             local caller_plugin = Conductor.identifyCallerPlugin()
-
-            -- Pass through core KOReader timers, micro-timers, foreground plugins,
-            -- and polling timers from a plugin that owns an active subprocess.
-            if num_delay <= MICRO_TIMER_THRESHOLD_S
-                or not caller_plugin
+            if not caller_plugin
+                or CORE_KOREADER_PLUGINS[caller_plugin .. ".koplugin"]
                 or Conductor.isPluginInForeground(caller_plugin)
                 or Conductor.hasActiveSubprocessForPlugin(caller_plugin) then
                 return orig_scheduleIn(self_ui, delay, action, ...)
@@ -975,6 +1052,7 @@ function Conductor.installHooks()
                     task = "scheduled_timer",
                     priority = "idle_bg",
                     sync = true,
+                    transparent = true,
                     dedupe_key = action,
                     _orig_action = action,
                     run = function()
@@ -1029,7 +1107,7 @@ function Conductor.installHooks()
         ffiutil.runInSubProcess = function(func, with_pipe, double_fork, ...)
             local caller_plugin = nil
             if _enabled then
-                caller_plugin = Conductor.identifyCallerPlugin()
+                caller_plugin = Conductor.identifyCallerPlugin({ deep = true })
                 Conductor.stabilizeBeforeFork(caller_plugin)
             end
             local pid, fd = orig_runInSubProcess(func, with_pipe, double_fork, ...)
@@ -1068,8 +1146,9 @@ function Conductor.installHooks()
 
         if type(orig_terminateSubProcess) == "function" then
             ffiutil.terminateSubProcess = function(pid, ...)
+                local result = orig_terminateSubProcess(pid, ...)
                 onSubprocessFinished(pid)
-                return orig_terminateSubProcess(pid, ...)
+                return result
             end
         end
     end
@@ -1091,6 +1170,8 @@ function Conductor._resetForTests()
     _last_stabilize_ts = -999
     _last_soft_reclaim_ts = -999
     _last_critical_reclaim_ts = -999
+    _last_prune_ts = -999
+    _thresholds_cache = {}
     _seq = 0
     _queue = {}
     _active_task = nil
