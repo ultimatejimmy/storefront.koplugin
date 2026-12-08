@@ -6,6 +6,7 @@
 <title>Getting Started with KOReader</title>
 <meta name="claude:search" content="A beginner's setup wizard for KOReader and the Storefront plugin store. Answer three questions about your e-reader, whether KOReader is installed and whether you have a computer or only a phone, and get a personal step-by-step plan with progress tracking, real Storefront screenshots and folder paths. Then browse the most popular home screens, menus, sleep screens and other plugins, ranked live from the Storefront catalog. Dark glassy style matching the Storefront websites.">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
+<script>try{const t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -44,6 +45,8 @@ code{font:600 .9em ui-monospace,Consolas,monospace;background:var(--glass);borde
 .navbar nav a{color:var(--soft);text-decoration:none;padding:6px 0}
 .navbar nav a:hover{color:var(--ink)}
 .navbar nav a.on{color:var(--eml)}
+.themebtn{flex:none;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--glass);color:var(--ink);display:grid;place-items:center}
+.themebtn:hover{border-color:var(--em);color:var(--eml)}
 
 .hero h1{font-size:clamp(34px,5vw,52px);background:linear-gradient(180deg,var(--ink),color-mix(in srgb,var(--ink) 72%,var(--soft)));-webkit-background-clip:text;background-clip:text;color:transparent;max-width:15em}
 .hero .lead{color:var(--soft);max-width:44em;margin:12px 0 28px;font-size:17px}
@@ -95,15 +98,22 @@ code{font:600 .9em ui-monospace,Consolas,monospace;background:var(--glass);borde
 .steps-h p{margin:0;color:var(--soft)}
 .step{padding:clamp(20px,3vw,34px);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,300px);grid-template-areas:"head vis" "body vis";grid-template-rows:auto 1fr;column-gap:clamp(24px,4vw,56px)}
 .step.novis{grid-template-columns:minmax(0,1fr);grid-template-areas:"head" "body"}
-.sh{grid-area:head;display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-bottom:8px}
+.sh{grid-area:head;display:flex;align-items:center;gap:14px;margin-bottom:14px}
 .sb{grid-area:body}.vis{grid-area:vis}
 .sn{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--emsoft);border:1px solid color-mix(in srgb,var(--em) 50%,transparent);color:var(--eml);font:700 18px Outfit,sans-serif}
 .step.done .sn{background:var(--em);color:var(--btnink)}
-.sh h3{font-size:clamp(22px,2.6vw,28px);flex:1 1 12em}
-.where{width:100%;margin:0;color:var(--mute);font-size:14px;font-weight:500}
-.mark{border:1px solid var(--line);background:var(--glass);color:var(--ink);border-radius:999px;padding:0 14px;min-height:40px;font-size:14px;font-weight:600;display:inline-flex;align-items:center;gap:8px}
+.sh h3{font-size:clamp(22px,2.6vw,27px)}
+.where{margin:2px 0 0;color:var(--mute);font-size:14px;font-weight:500}
+.mark{margin-top:18px;border:1px solid var(--line);background:var(--glass);color:var(--ink);border-radius:999px;padding:0 14px;min-height:40px;font-size:14px;font-weight:600;display:inline-flex;align-items:center;gap:8px}
 .mark[aria-pressed=true]{border-color:var(--em);color:var(--eml);background:var(--emsoft)}
-.sb>p,.sb li{max-width:38em}
+.sb>p,.sb li{max-width:36em}
+.sb ol{margin:0 0 12px}
+.more{margin:14px 0 0;max-width:38em}
+.more summary{cursor:pointer;color:var(--eml);font-weight:600;font-size:15px;padding:6px 0;list-style-position:inside}
+.more[open] summary{margin-bottom:6px}
+.more p{color:var(--soft);font-size:15px}
+.tip{color:var(--soft);font-size:15px;margin:4px 0 0}
+.step .vis .kobar{margin-top:6px}
 .sb ol{padding-left:1.3em}.sb li{margin:.4em 0}
 .sb .btn{margin:8px 0}
 .note{border-left:3px solid var(--em);background:var(--glass);padding:12px 16px;border-radius:0 12px 12px 0;max-width:38em;margin:16px 0}
@@ -214,6 +224,7 @@ footer a{color:var(--soft)}
   <div class="wrap">
     <a class="brand" href="#top"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><defs><linearGradient id="bg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#10b981"/><stop offset="1" stop-color="#06b6d4"/></linearGradient></defs><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" stroke="url(#bg1)" fill="#10b981" fill-opacity=".18"/></svg>Storefront</a>
     <nav aria-label="On this page" id="jump"><a href="#top" data-sec="top">Questions</a><a href="#steps" data-sec="steps">Your steps</a><a href="#popular" data-sec="popular">Plugins</a><a href="#help" data-sec="help">Help</a></nav>
+    <button type="button" class="themebtn" id="themebtn"></button>
   </div>
 </header>
 
@@ -233,158 +244,147 @@ footer a{color:var(--soft)}
     <div class="steps-h"><h2>Your steps</h2><p id="stepsFor"></p></div>
     <div class="steps">
 
-      <section class="glass step" id="s-ko" data-step="ko">
-        <div class="sh"><span class="sn"></span><h3>Install KOReader</h3><button type="button" class="mark" aria-pressed="false">Mark as done</button><p class="where">On your reader</p></div>
+      <section class="glass step novis" id="s-ko" data-step="ko">
+        <div class="sh"><span class="sn"></span><div><h3>Install KOReader</h3><p class="where">On your reader</p></div></div>
         <div class="sb">
-          <p>Everything else runs inside KOReader, so it comes first.</p>
           <p data-k="koNote"></p>
           <a class="btn" data-k="koLink" href="https://github.com/koreader/koreader/wiki">KOReader install guide</a>
-          <p>When it's done, check your version: tap the top of the screen, open the question-mark tab and choose <b>Version</b>. Storefront needs 2024.12 or newer.</p>
-        </div>
-        <div class="vis">
-          <div class="card">
-            <h4>Before you start</h4>
-            <ul class="ck" id="ck">
-              <li data-via="pc android ios"><label><input type="checkbox" id="ck-usb"><span>A USB cable that carries data<small>Some cables only charge. If nothing shows up, try another.</small></span></label></li>
-              <li><label><input type="checkbox" id="ck-wifi">Wi-Fi works on the reader</label></li>
-              <li><label><input type="checkbox" id="ck-bat"><span>Reader charged above half<small>Installs shouldn't be interrupted.</small></span></label></li>
-            </ul>
-          </div>
+          <details class="more"><summary>Already installed? Check your version</summary><p>Storefront needs KOReader 2024.12 or newer. In KOReader, tap the top of the screen, open the question-mark tab and choose <b>Version</b>.</p></details>
+          <button type="button" class="mark" aria-pressed="false">Mark as done</button>
         </div>
       </section>
 
       <section class="glass step" id="s-dl" data-step="dl">
-        <div class="sh"><span class="sn"></span><h3>Download Storefront</h3><button type="button" class="mark" aria-pressed="false">Mark as done</button><p class="where" data-k="dlWhere"></p></div>
+        <div class="sh"><span class="sn"></span><div><h3>Download Storefront</h3><p class="where" data-k="dlWhere"></p></div></div>
         <div class="sb">
           <ol data-via="pc">
-            <li>Open the Storefront releases page with the button below.</li>
-            <li>Under the newest release, open <b>Assets</b> and click the <code>.zip</code> file.</li>
-            <li>Unzip it. On Windows, right-click the file and choose <b>Extract All</b>. On a Mac, double-click it.</li>
+            <li>Open the releases page with the button below.</li>
+            <li>Under <b>Assets</b>, click the <code>.zip</code> file.</li>
+            <li>Unzip it: right-click and <b>Extract All</b> on Windows, or double-click on a Mac.</li>
           </ol>
           <ol data-via="android">
             <li>On your phone, open the releases page with the button below.</li>
-            <li>Under the newest release, open <b>Assets</b> and tap the <code>.zip</code> file.</li>
-            <li>Open the <b>Files</b> app, find the zip in Downloads, tap it and choose <b>Extract</b>.</li>
+            <li>Under <b>Assets</b>, tap the <code>.zip</code> file.</li>
+            <li>In the <b>Files</b> app, tap the zip and choose <b>Extract</b>.</li>
           </ol>
           <ol data-via="ios">
             <li>In Safari, open the releases page with the button below.</li>
-            <li>Under the newest release, open <b>Assets</b> and tap the <code>.zip</code> file, then <b>Download</b>.</li>
-            <li>Open the <b>Files</b> app, go to <b>Downloads</b> and tap the zip. It unzips into a folder next to it.</li>
+            <li>Under <b>Assets</b>, tap the <code>.zip</code> file, then <b>Download</b>.</li>
+            <li>In the <b>Files</b> app, open Downloads and tap the zip to unzip it.</li>
           </ol>
           <ol data-via="self">
-            <li>On the reader, open its web browser and go to the releases page with the button below.</li>
-            <li>Under the newest release, open <b>Assets</b> and tap the <code>.zip</code> file.</li>
-            <li>Open the reader's file manager, find the zip in Download, and extract it.</li>
+            <li>In the reader's web browser, open the releases page with the button below.</li>
+            <li>Under <b>Assets</b>, tap the <code>.zip</code> file.</li>
+            <li>In the reader's file manager, extract the zip.</li>
           </ol>
           <a class="btn" href="https://github.com/ultimatejimmy/storefront.koplugin/releases/latest">Get the latest Storefront</a>
-          <p>You now have a folder called <code>storefront.koplugin</code>. That folder is the whole plugin.</p>
+          <button type="button" class="mark" aria-pressed="false">Mark as done</button>
         </div>
         <div class="vis"><ul class="flow" id="flow" aria-label="From download to folder"></ul></div>
       </section>
 
       <section class="glass step" id="s-copy" data-step="copy">
-        <div class="sh"><span class="sn"></span><h3>Copy it onto your reader</h3><button type="button" class="mark" aria-pressed="false">Mark as done</button><p class="where" data-k="copyWhere"></p></div>
+        <div class="sh"><span class="sn"></span><div><h3>Copy it onto your reader</h3><p class="where" data-k="copyWhere"></p></div></div>
         <div class="sb">
           <ol data-via="pc">
             <li data-k="plug"></li>
-            <li>Open the reader in File Explorer (Windows) or Finder (Mac), then open the folders shown here, one inside the other.</li>
-            <li>Drag the <code>storefront.koplugin</code> folder into <b>plugins</b>.</li>
-            <li>Eject the reader before you unplug it.</li>
+            <li>Open the reader and go to the folder shown here.</li>
+            <li>Drag <code>storefront.koplugin</code> into <b>plugins</b>, then eject the reader.</li>
           </ol>
           <ol data-via="android">
-            <li>Connect the reader to your phone. You need a USB-C to USB-C cable, or the reader's cable plus a small USB-C adapter (an OTG adapter). <span data-k="plugPhone"></span></li>
-            <li>In <b>Files</b>, open the reader, then the folders shown here, one inside the other.</li>
-            <li>Copy <code>storefront.koplugin</code> into <b>plugins</b>.</li>
-            <li>Eject the reader from the notification shade before unplugging.</li>
+            <li>Connect the reader to your phone with a USB-C cable or adapter. <span data-k="plugPhone"></span></li>
+            <li>In <b>Files</b>, open the reader and go to the folder shown here.</li>
+            <li>Copy <code>storefront.koplugin</code> into <b>plugins</b>, then eject the reader.</li>
           </ol>
           <ol data-via="ios">
-            <li>Connect the reader to your iPhone or iPad with a USB-C cable, or Apple's camera adapter on older iPhones. <span data-k="plugIos"></span></li>
-            <li>In <b>Files</b>, the reader appears under <b>Locations</b>. Open it, then the folders shown here.</li>
-            <li>Press and hold <code>storefront.koplugin</code>, choose <b>Copy</b>, then open <b>plugins</b>, press and hold an empty spot, and choose <b>Paste</b>.</li>
-            <li>Eject the reader in Files before unplugging.</li>
+            <li>Connect the reader with a USB-C cable. <span data-k="plugIos"></span></li>
+            <li>In <b>Files</b>, find the reader under <b>Locations</b> and go to the folder shown here.</li>
+            <li>Copy <code>storefront.koplugin</code>, paste it into <b>plugins</b>, then eject the reader.</li>
           </ol>
           <ol data-via="self">
             <li>In the file manager, copy the <code>storefront.koplugin</code> folder.</li>
-            <li>Open <b>Internal storage › koreader › plugins</b> and paste it there.</li>
+            <li>Paste it into <b>Internal storage › koreader › plugins</b>.</li>
           </ol>
           <div class="note warn" data-k="copyNote"></div>
-          <p><b>Check the folder.</b> The most common mistake is a folder inside a folder.</p>
-          <div class="check">
-            <div class="ok"><b>Right</b><div class="ascii">plugins
+          <details class="more"><summary>Make sure the folder is right</summary>
+            <p>A folder inside a folder is the most common reason Storefront doesn't show up.</p>
+            <div class="check">
+              <div class="ok"><b>Right</b><div class="ascii">plugins
 └ storefront.koplugin
   ├ main.lua
   └ _meta.lua</div></div>
-            <div class="bad"><b>Won't show up</b><div class="ascii">plugins
+              <div class="bad"><b>Won't show up</b><div class="ascii">plugins
 └ storefront.koplugin
   └ <mark>storefront.koplugin</mark>
     └ main.lua</div></div>
-          </div>
-          <p>If yours looks like the second one, move the inner folder up one level and delete the empty outer one.</p>
+            </div>
+            <p>If yours looks like the second one, move the inner folder up one level and delete the empty outer one.</p>
+          </details>
+          <button type="button" class="mark" aria-pressed="false">Mark as done</button>
         </div>
         <div class="vis"><div class="card"><h4 id="treeTitle">On your reader</h4><ul class="tree" id="tree"></ul></div></div>
       </section>
 
       <section class="glass step" id="s-open" data-step="open">
-        <div class="sh"><span class="sn"></span><h3>Restart, then open Storefront</h3><button type="button" class="mark" aria-pressed="false">Mark as done</button><p class="where">On your reader</p></div>
+        <div class="sh"><span class="sn"></span><div><h3>Restart, then open Storefront</h3><p class="where">On your reader</p></div></div>
         <div class="sb">
           <ol>
-            <li>Restart KOReader so it notices the new plugin: tap the top of the screen, open the last tab, then <b>Exit › Restart KOReader</b>.</li>
-            <li>Turn Wi-Fi on. Storefront needs the internet to browse.</li>
-            <li>Tap the top of the screen, choose the <b>wrench</b> tab (Tools), then <b>Storefront</b>.</li>
+            <li>Restart KOReader: tap the top of the screen, open the last tab, then <b>Exit › Restart KOReader</b>.</li>
+            <li>Turn on Wi-Fi.</li>
+            <li>Tap the top of the screen, then the <svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true" class="ti in"><path d="M13.5 2a4.5 4.5 0 0 0-4.2 6.1L2.5 15a1.8 1.8 0 0 0 2.5 2.5l6.9-6.8A4.5 4.5 0 0 0 18 6.5l-2.7 2.7-2.6-.7-.7-2.6L14.7 3.2A4.5 4.5 0 0 0 13.5 2z" fill="currentColor"/></svg> <b>Tools</b> tab, then <b>Storefront</b>.</li>
           </ol>
-          <ul class="path" aria-label="Where to tap"><li>Top of screen</li><li><svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true"><path d="M13.5 2a4.5 4.5 0 0 0-4.2 6.1L2.5 15a1.8 1.8 0 0 0 2.5 2.5l6.9-6.8A4.5 4.5 0 0 0 18 6.5l-2.7 2.7-2.6-.7-.7-2.6L14.7 3.2A4.5 4.5 0 0 0 13.5 2z" fill="currentColor"/></svg>Tools</li><li class="last">Storefront</li></ul>
-          <p>The first visit takes a few seconds while it fetches the catalog. After that, lists open even when you're offline.</p>
-          <div class="note"><b>Storefront isn't in the Tools menu?</b>Check for a folder inside a folder, make sure you restarted, and see the <a href="https://github.com/ultimatejimmy/storefront.koplugin/wiki/5.-Troubleshooting">troubleshooting guide</a>.</div>
+          <details class="more"><summary>Storefront isn't in the Tools menu</summary><p>Check the folder isn't inside another folder (step before this one), make sure you restarted, then see the <a href="https://github.com/ultimatejimmy/storefront.koplugin/wiki/5.-Troubleshooting">troubleshooting guide</a>.</p></details>
+          <button type="button" class="mark" aria-pressed="false">Mark as done</button>
         </div>
         <div class="vis">
           <div class="dev"><img src="guide/plugin_list.png" width="600" height="772" alt="Storefront's Plugins tab: a list of plugins with stars, likes and update dates"></div>
-          <p class="cap">The first screen you'll see. Your list will look a little different as new plugins arrive.</p>
+          <p class="cap">What you'll see the first time.</p>
         </div>
       </section>
 
       <section class="glass step" id="s-font" data-step="font">
-        <div class="sh"><span class="sn"></span><h3>Install your first add-on</h3><button type="button" class="mark" aria-pressed="false">Mark as done</button><p class="where">On your reader</p></div>
+        <div class="sh"><span class="sn"></span><div><h3>Install a font</h3><p class="where">On your reader</p></div></div>
         <div class="sb">
-          <p>A font is the safest first try: it can't change how KOReader behaves, and you'll see the result straight away.</p>
+          <p>The safest first add-on: it can't break anything, and you'll see the change straight away.</p>
           <ol>
-            <li>Open the <b>Fonts</b> tab (<svg class="ti in" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 7 4 4 20 4 20 7"></polyline><line x1="9" y1="20" x2="15" y2="20"></line><line x1="12" y1="4" x2="12" y2="20"></line></svg> icon) and tap a font, such as Literata or Atkinson Hyperlegible.</li>
-            <li>Tap <b>Install</b>, and restart when Storefront asks.</li>
+            <li>Open the <svg class="ti in" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 7 4 4 20 4 20 7"></polyline><line x1="9" y1="20" x2="15" y2="20"></line><line x1="12" y1="4" x2="12" y2="20"></line></svg> <b>Fonts</b> tab and tap a font, such as Literata.</li>
+            <li>Tap <b>Install</b>, and restart when asked.</li>
           </ol>
-          <h4 class="sub4">Switch to the new font</h4>
-          <p>The font setting is tucked away, so here's exactly where it is:</p>
-          <ol>
-            <li>Open any book.</li>
-            <li>Tap the top of the screen to show the menu.<div class="kobar" role="img" aria-label="KOReader's menu: seven icons across the top. The second, a page with lines of text, is highlighted."><span class=""><svg width="34" height="34" viewBox="0 0 48 48" fill="currentColor" aria-hidden="true"><rect style="fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round" width="26" height="36" x="11" y="6" ry="3.0857143"/><path style="fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1" d="M 23,6 V 18.333333 L 28,15 33,18.333333 V 6"/></svg></span><span class="on"><svg width="34" height="34" viewBox="0 0 48 48" fill="currentColor" aria-hidden="true"><rect style="fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round" width="26" height="36" x="11" y="6" ry="3.0857143"/><path style="fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1" d="M 15,36 H 33"/><path style="fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1" d="M 15,30 H 33"/><path style="fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1" d="M 15,24 H 33"/><path style="fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1" d="M 15,18 H 33"/><path style="fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1" d="M 15,12 H 33"/></svg></span><span class=""><svg width="34" height="34" viewBox="0 0 48 48" fill="currentColor" aria-hidden="true"><circle style="fill:none;stroke:currentColor;stroke-width:1.8;stroke-miterlimit:4;stroke-dasharray:none" cx="10.666667" cy="10.666667" r="0"/><path style="fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none" d="m 20.145359,6.6541203 -0.301144,4.5108827 a 13.491239,13.491239 0 0 0 -4.882292,2.819458 l -4.056657,-1.995077 -1.9273208,3.337676 -1.9273189,3.337676 3.7567677,2.51706 a 13.491239,13.491239 0 0 0 -0.298634,2.818203 13.491239,13.491239 0 0 0 0.298634,2.818204 l -3.7567677,2.517059 1.9273189,3.337677 1.9273208,3.337677 4.056657,-1.995076 a 13.491239,13.491239 0 0 0 4.882292,2.81946 l 0.301144,4.51088 h 3.854639 3.854642 L 28.155784,36.835 a 13.491239,13.491239 0 0 0 4.882291,-2.81946 l 4.056658,1.995076 1.92732,-3.337677 1.92732,-3.337677 -3.75677,-2.517059 a 13.491239,13.491239 0 0 0 0.298637,-2.818204 13.491239,13.491239 0 0 0 -0.298637,-2.818203 l 3.75677,-2.51706 -1.92732,-3.337676 -1.92732,-3.337676 -4.056658,1.995077 A 13.491239,13.491239 0 0 0 28.155784,11.165003 L 27.85464,6.6541203 h -3.854642 z"/><circle style="fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-opacity:1;stroke-miterlimit:4;stroke-dasharray:none" cx="24" cy="24" r="5.2941175"/></svg></span><span class=""><svg width="34" height="34" viewBox="0 0 48 48" fill="currentColor" aria-hidden="true"><path d="m 40.467883,38.234366 -2.422047,2.42205 c -0.665273,0.661327 -1.739716,0.661327 -2.40499,0 L 15.377507,20.427189 c -0.554664,0.160689 -1.128271,0.246729 -1.705669,0.25585 -4.6814264,-0.0033 -7.9688911,-4.61275 -6.4474257,-9.040041 l 4.3323977,4.332397 0.904005,-0.904005 2.422048,-2.422048 0.904005,-0.904005 -4.332398,-4.3323971 c 4.427291,-1.5214653 9.036699,1.7659987 9.040042,6.4474271 -0.0091,0.577397 -0.09516,1.151004 -0.255851,1.705667 l 20.229222,20.263339 c 0.66133,0.665273 0.66133,1.73972 0,2.404993 M 7.3438089,35.829373 c -0.6613276,0.665273 -0.6613276,1.73972 0,2.404993 l 2.422049,2.42205 c 0.6652751,0.661327 1.7397181,0.661327 2.4049931,0 l 9.330005,-9.31295 -4.827042,-4.827041 z M 37.551193,7.0376926 30.728521,10.449029 v 3.411338 l -3.701301,3.701299 3.411337,3.411336 3.701299,-3.7013 h 3.411337 l 3.411337,-6.822673 z" style="fill:none;stroke:currentColor;stroke-width:1.8;stroke-miterlimit:4;stroke-dasharray:none;stroke-opacity:1"/></svg></span><span class=""><svg width="34" height="34" viewBox="0 0 48 48" fill="currentColor" aria-hidden="true"><circle style="fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-opacity:1;stroke-miterlimit:4;stroke-dasharray:none" cx="29.666939" cy="17.963961" r="11.666667"/><path style="fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1;stroke-miterlimit:4;stroke-dasharray:none" d="M 6.4711313,41.89797 21.471131,26.897968"/></svg></span><span class=""><svg width="34" height="34" viewBox="0 0 48 48" fill="currentColor" aria-hidden="true"><rect style="fill:none;stroke:currentColor;stroke-width:2" width="24" height="34" x="12" y="7" ry="0.98060471"/><path style="fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1" d="M 12,24.000002 H 36"/><path style="fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1" d="m 21,29 h 6"/><path style="fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1" d="m 21,11 h 6"/></svg></span><span class=""><svg width="34" height="34" viewBox="4 2 40 40" fill="currentColor" aria-hidden="true"><path style="fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1" d="M 8,11 H 40"/><path style="fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1" d="M 8,23 H 40"/><path style="fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1" d="M 8,34 H 40"/></svg></span></div><p class="kocap">KOReader's menu while reading. The font is under the highlighted icon.</p></li>
-            <li>Tap the page icon <svg class="ti in ko" width="24" height="24" viewBox="0 0 48 48" fill="currentColor" aria-hidden="true"><rect style="fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round" width="26" height="36" x="11" y="6" ry="3.0857143"/><path style="fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1" d="M 15,36 H 33"/><path style="fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1" d="M 15,30 H 33"/><path style="fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1" d="M 15,24 H 33"/><path style="fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1" d="M 15,18 H 33"/><path style="fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1" d="M 15,12 H 33"/></svg>, second from the left. It holds the page and text settings.</li>
-            <li>Tap the line that starts with <b>Font:</b> (it shows the font you're using now).</li>
-            <li>Tap your new font in the list.</li>
-          </ol>
-          <ul class="path" aria-label="Where the font setting is"><li>Top of screen</li><li><svg width="18" height="18" viewBox="0 0 48 48" fill="currentColor" aria-hidden="true"><rect style="fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round" width="26" height="36" x="11" y="6" ry="3.0857143"/><path style="fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1" d="M 15,36 H 33"/><path style="fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1" d="M 15,30 H 33"/><path style="fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1" d="M 15,24 H 33"/><path style="fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1" d="M 15,18 H 33"/><path style="fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1" d="M 15,12 H 33"/></svg>Page icon</li><li>Font:</li><li class="last">Your new font</li></ul>
-          <div class="note"><b>That only changes this book.</b>To use the font for every book, <b>press and hold</b> it in the list instead of tapping, then choose <b>Default</b>. A star (★) next to a font marks your default.</div>
-          <p>Storefront's tabs run across the top as icons:</p>
-          <ul class="tour">
+          <details class="more"><summary>What are the other tabs?</summary><ul class="tour">
             <li><b><svg class="ti" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="16.5" y1="9.4" x2="7.5" y2="4.21"></line><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>Plugins</b>New features, like a home screen or reading stats.</li>
             <li><b><svg class="ti" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg>Patches</b>Small tweaks to how KOReader looks or behaves.</li>
             <li><b><svg class="ti" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 7 4 4 20 4 20 7"></polyline><line x1="9" y1="20" x2="15" y2="20"></line><line x1="12" y1="4" x2="12" y2="20"></line></svg>Fonts</b>Reading fonts picked for e-ink, with previews.</li>
             <li><b><svg class="ti" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>Screensavers</b>Sleep-screen images, one at a time or in collections.</li>
             <li><b><svg class="ti" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 11 12 14 22 4"></polyline><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>Installed</b>Everything you've added. Turn things off or remove them here.</li>
             <li><b>Updates<span class="badge" aria-hidden="true">2</span></b>The number shows how many are waiting. One tap updates them all.</li>
-          </ul>
+          </ul></details>
+          <button type="button" class="mark" aria-pressed="false">Mark as done</button>
         </div>
         <div class="vis">
-          <div class="tabs" id="tabs" role="group" aria-label="Show a Storefront tab"></div>
-          <div class="dev"><img id="shot" src="guide/fonts_list.png" width="600" height="772" alt="Storefront Fonts tab"></div>
-          <p class="cap" id="shotCap"></p>
+          <div class="dev"><img src="guide/fonts_list.png" width="600" height="772" alt="Storefront's Fonts tab, where each font previews itself"></div>
         </div>
       </section>
 
-      <section class="glass step novis" id="s-home" data-step="home">
-        <div class="sh"><span class="sn"></span><h3>Pick a home screen</h3><button type="button" class="mark" aria-pressed="false">Mark as done</button><p class="where">On your reader</p></div>
+      <section class="glass step" id="s-switch" data-step="switch">
+        <div class="sh"><span class="sn"></span><div><h3>Switch to the new font</h3><p class="where">On your reader</p></div></div>
         <div class="sb">
-          <p>The biggest change you can make: swap KOReader's plain file list for covers, shelves and a dashboard. Here are some popular ones, most liked first. Storefront has more to browse.</p>
+          <ol>
+            <li>Open any book and tap the top of the screen.</li>
+            <li>Tap the page icon <svg class="ti in ko" width="24" height="24" viewBox="0 0 48 48" fill="currentColor" aria-hidden="true"><rect style="fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round" width="26" height="36" x="11" y="6" ry="3.0857143"/><path style="fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1" d="M 15,36 H 33"/><path style="fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1" d="M 15,30 H 33"/><path style="fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1" d="M 15,24 H 33"/><path style="fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1" d="M 15,18 H 33"/><path style="fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1" d="M 15,12 H 33"/></svg>, second from the left.</li>
+            <li>Tap <b>Font:</b>, then your new font.</li>
+          </ol>
+          <p class="tip">To use it in every book, press and hold the font instead and choose <b>Default</b>.</p>
+          <button type="button" class="mark" aria-pressed="false">Mark as done</button>
+        </div>
+        <div class="vis"><div class="kobar" role="img" aria-label="KOReader's menu: seven icons across the top. The second, a page with lines of text, is highlighted."><span class=""><svg width="34" height="34" viewBox="0 0 48 48" fill="currentColor" aria-hidden="true"><rect style="fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round" width="26" height="36" x="11" y="6" ry="3.0857143"/><path style="fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1" d="M 23,6 V 18.333333 L 28,15 33,18.333333 V 6"/></svg></span><span class="on"><svg width="34" height="34" viewBox="0 0 48 48" fill="currentColor" aria-hidden="true"><rect style="fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round" width="26" height="36" x="11" y="6" ry="3.0857143"/><path style="fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1" d="M 15,36 H 33"/><path style="fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1" d="M 15,30 H 33"/><path style="fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1" d="M 15,24 H 33"/><path style="fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1" d="M 15,18 H 33"/><path style="fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1" d="M 15,12 H 33"/></svg></span><span class=""><svg width="34" height="34" viewBox="0 0 48 48" fill="currentColor" aria-hidden="true"><circle style="fill:none;stroke:currentColor;stroke-width:1.8;stroke-miterlimit:4;stroke-dasharray:none" cx="10.666667" cy="10.666667" r="0"/><path style="fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none" d="m 20.145359,6.6541203 -0.301144,4.5108827 a 13.491239,13.491239 0 0 0 -4.882292,2.819458 l -4.056657,-1.995077 -1.9273208,3.337676 -1.9273189,3.337676 3.7567677,2.51706 a 13.491239,13.491239 0 0 0 -0.298634,2.818203 13.491239,13.491239 0 0 0 0.298634,2.818204 l -3.7567677,2.517059 1.9273189,3.337677 1.9273208,3.337677 4.056657,-1.995076 a 13.491239,13.491239 0 0 0 4.882292,2.81946 l 0.301144,4.51088 h 3.854639 3.854642 L 28.155784,36.835 a 13.491239,13.491239 0 0 0 4.882291,-2.81946 l 4.056658,1.995076 1.92732,-3.337677 1.92732,-3.337677 -3.75677,-2.517059 a 13.491239,13.491239 0 0 0 0.298637,-2.818204 13.491239,13.491239 0 0 0 -0.298637,-2.818203 l 3.75677,-2.51706 -1.92732,-3.337676 -1.92732,-3.337676 -4.056658,1.995077 A 13.491239,13.491239 0 0 0 28.155784,11.165003 L 27.85464,6.6541203 h -3.854642 z"/><circle style="fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-opacity:1;stroke-miterlimit:4;stroke-dasharray:none" cx="24" cy="24" r="5.2941175"/></svg></span><span class=""><svg width="34" height="34" viewBox="0 0 48 48" fill="currentColor" aria-hidden="true"><path d="m 40.467883,38.234366 -2.422047,2.42205 c -0.665273,0.661327 -1.739716,0.661327 -2.40499,0 L 15.377507,20.427189 c -0.554664,0.160689 -1.128271,0.246729 -1.705669,0.25585 -4.6814264,-0.0033 -7.9688911,-4.61275 -6.4474257,-9.040041 l 4.3323977,4.332397 0.904005,-0.904005 2.422048,-2.422048 0.904005,-0.904005 -4.332398,-4.3323971 c 4.427291,-1.5214653 9.036699,1.7659987 9.040042,6.4474271 -0.0091,0.577397 -0.09516,1.151004 -0.255851,1.705667 l 20.229222,20.263339 c 0.66133,0.665273 0.66133,1.73972 0,2.404993 M 7.3438089,35.829373 c -0.6613276,0.665273 -0.6613276,1.73972 0,2.404993 l 2.422049,2.42205 c 0.6652751,0.661327 1.7397181,0.661327 2.4049931,0 l 9.330005,-9.31295 -4.827042,-4.827041 z M 37.551193,7.0376926 30.728521,10.449029 v 3.411338 l -3.701301,3.701299 3.411337,3.411336 3.701299,-3.7013 h 3.411337 l 3.411337,-6.822673 z" style="fill:none;stroke:currentColor;stroke-width:1.8;stroke-miterlimit:4;stroke-dasharray:none;stroke-opacity:1"/></svg></span><span class=""><svg width="34" height="34" viewBox="0 0 48 48" fill="currentColor" aria-hidden="true"><circle style="fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-opacity:1;stroke-miterlimit:4;stroke-dasharray:none" cx="29.666939" cy="17.963961" r="11.666667"/><path style="fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1;stroke-miterlimit:4;stroke-dasharray:none" d="M 6.4711313,41.89797 21.471131,26.897968"/></svg></span><span class=""><svg width="34" height="34" viewBox="0 0 48 48" fill="currentColor" aria-hidden="true"><rect style="fill:none;stroke:currentColor;stroke-width:2" width="24" height="34" x="12" y="7" ry="0.98060471"/><path style="fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1" d="M 12,24.000002 H 36"/><path style="fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1" d="m 21,29 h 6"/><path style="fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1" d="m 21,11 h 6"/></svg></span><span class=""><svg width="34" height="34" viewBox="4 2 40 40" fill="currentColor" aria-hidden="true"><path style="fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1" d="M 8,11 H 40"/><path style="fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1" d="M 8,23 H 40"/><path style="fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1" d="M 8,34 H 40"/></svg></span></div><p class="kocap">KOReader's menu while reading. Fonts are under the highlighted icon.</p></div>
+      </section>
+
+      <section class="glass step novis" id="s-home" data-step="home">
+        <div class="sh"><span class="sn"></span><div><h3>Pick a home screen</h3><p class="where">On your reader</p></div></div>
+        <div class="sb">
+          <p>Swap KOReader's plain file list for covers and shelves. Here are some popular ones; search for one in Storefront, install it and restart. Use one at a time.</p>
           <div class="grid homegrid" id="miniHome"></div>
-          <p>Search for one in Storefront, install it and restart. Use one home screen at a time; two get in each other's way.</p>
-          <a class="btn ghost" href="#looks">More ways to change the look</a>
+          <button type="button" class="mark" aria-pressed="false">Mark as done</button>
         </div>
       </section>
     </div>
@@ -480,8 +480,7 @@ const TIPS={
   pocketbook:{android:['Choose <b>PC link</b> on the PocketBook when it asks.',''],ios:['Choose <b>PC link</b> on the PocketBook when it asks.',''],pc:['','']},
   android:{android:['',''],ios:['',''],pc:['','<b>No plugins folder?</b>If <code>koreader</code> has no <code>plugins</code> folder yet, create one with exactly that name.'],self:['','<b>No plugins folder?</b>If <code>koreader</code> has no <code>plugins</code> folder yet, create one with exactly that name.']}
 };
-const STEPS=[['ko','Install KOReader'],['dl','Download Storefront','2 minutes'],['copy','Copy it onto your reader','5 minutes'],['open','Restart and open Storefront','2 minutes'],['font','Install your first font','2 minutes'],['home','Pick a home screen','As long as you like']];
-const SHOTS={Plugins:['plugin_list','New features, sorted by stars. The thumbs show how many Storefront users liked each one.'],Patches:['patches_list','Small tweaks. Storefront numbers and places them for you.'],Fonts:['fonts_list','Each font previews itself, so you can see it before installing.'],Screensavers:['screensavers','Thousands of sleep-screen images, from curated packs and the community.'],Installed:['installed','Everything you added, with switches to turn it off or remove it.'],Updates:['update','Updates waiting for things you installed.']};
+const STEPS=[['ko','Install KOReader'],['dl','Download Storefront','2 minutes'],['copy','Copy it onto your reader','5 minutes'],['open','Restart and open Storefront','2 minutes'],['font','Install a font','2 minutes'],['switch','Switch to the new font','1 minute'],['home','Pick a home screen','As long as you like']];
 const FOLDER='<svg width="20" height="16" viewBox="0 0 20 16" aria-hidden="true"><path d="M1 3a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2z" fill="currentColor"/></svg>';
 const GLOBE='<svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M2 11h18M11 2c3 3 3 15 0 18M11 2c-3 3-3 15 0 18" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
 const ZIP='<svg width="22" height="22" viewBox="0 0 16 18" aria-hidden="true"><path d="M2 1h8l4 4v12H2z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6 3h2v2H6zm2 2h2v2H8zM6 7h2v2H6zm2 2h2v2H8z" fill="currentColor"/></svg>';
@@ -547,9 +546,6 @@ const drawSteps=()=>{const c=cur(),d=DEV[c.dev],v=visible().map(s=>s[0]),t=(TIPS
     +`<li class="new" style="padding-left:${parts.length*16}px">${FOLDER}<span>storefront.koplugin</span><em>Put it here</em></li>`;
   $('miniHome').innerHTML=cards(S.home);$('miniHome').hidden=!S.home.length};
 
-const drawTabs=()=>{$('tabs').innerHTML=Object.keys(SHOTS).map(t=>`<button type="button" class="tab" data-tab="${t}" aria-pressed="${t===S.tab}">${t}</button>`).join('');
-  const [f,c]=SHOTS[S.tab];const img=$('shot');img.src='guide/'+f+'.png';img.alt='Storefront '+S.tab+' tab';$('shotCap').textContent=c};
-const ck=()=>document.querySelectorAll('#ck input').forEach(b=>{b.checked=get('sf-gs-'+b.id)==='1'});
 const all=()=>{drawQ();drawPlan();drawSteps()};
 
 /* Popular plugins, ranked from the Storefront catalog */
@@ -586,17 +582,24 @@ document.addEventListener('click',e=>{
   if((b=t.closest('button[data-q]'))){S.q=+b.dataset.q;drawQ();return}
   if((b=t.closest('.mark'))){const k=b.closest('[data-step]').dataset.step;S.done.has(k)?S.done.delete(k):S.done.add(k);save();all();return}
   if(t.closest('#reset')){S.dev=S.ko=S.via=null;S.done.clear();S.q=0;save();all();$('top').scrollIntoView();return}
-  if((b=t.closest('button[data-tab]'))){S.tab=b.dataset.tab;drawTabs()}
 });
 {const links=[...document.querySelectorAll('#jump a')];const secs=links.map(a=>$(a.dataset.sec)).filter(Boolean);
   const mark=id=>links.forEach(a=>{const on=a.dataset.sec===id;a.classList.toggle('on',on);if(on)a.setAttribute('aria-current','location');else a.removeAttribute('aria-current')});
   const navIO=new IntersectionObserver(es=>{es.forEach(en=>{if(en.isIntersecting)mark(en.target.id)})},{rootMargin:'-40% 0px -55% 0px'});
   secs.forEach(x=>navIO.observe(x));mark('top')}
-$('ck').addEventListener('change',e=>put('sf-gs-'+e.target.id,e.target.checked?'1':'0'));
 
+{const btn=$('themebtn'),root=document.documentElement;
+  const SUN='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>';
+  const MOON='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+  const mq=window.matchMedia?matchMedia('(prefers-color-scheme: light)'):null;
+  const current=()=>root.getAttribute('data-theme')||(mq&&mq.matches?'light':'dark');
+  const paint=()=>{const light=current()==='light';btn.innerHTML=light?MOON:SUN;const l=light?'Switch to dark theme':'Switch to light theme';btn.setAttribute('aria-label',l);btn.title=l};
+  btn.addEventListener('click',()=>{const t=current()==='light'?'dark':'light';root.setAttribute('data-theme',t);try{localStorage.setItem('theme',t)}catch(e){}paint()});
+  if(mq&&mq.addEventListener)mq.addEventListener('change',paint);
+  paint()}
 let snap={plugins:[]};
 try{snap=JSON.parse($('popular-data').textContent)}catch(e){}
-all();drawTabs();ck();show(snap,false);
+all();show(snap,false);
 (async()=>{try{const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),10000);const r=await fetch(LIVE,{signal:ac.signal,cache:'no-cache'});clearTimeout(tm);
   if(!r.ok)return;const cat=await r.json();if(Array.isArray(cat.plugins)&&cat.plugins.length)show(cat,true)}catch(e){}})();
 }
