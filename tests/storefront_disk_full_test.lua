@@ -137,6 +137,39 @@ do
     end
 end
 
+-- ----------------------------------------------------
+-- Test 5: an incomplete cache waits for a running catalog fetch instead of
+-- parsing the bundled catalog at the same time (both would peak together)
+-- ----------------------------------------------------
+do
+    local ok_load, CatalogClient = pcall(require, "storefront_net_catalog")
+    local Cache = require("storefront_cache")
+    if ok_load and CatalogClient and CatalogClient.isRefreshing then
+        local orig_refreshing = CatalogClient.isRefreshing
+        local orig_seed = CatalogClient.loadBundledCatalog
+        local seeds = 0
+        CatalogClient.loadBundledCatalog = function(...) seeds = seeds + 1; return orig_seed(...) end
+
+        local fetch_running = true
+        CatalogClient.isRefreshing = function() return fetch_running end
+        pcall(Cache.clear)
+        Cache.invalidate()
+        Cache.init()
+        check("No bundled seeding while a catalog fetch is running", seeds == 0)
+        Cache.init()
+        check("Repeated cache use during the fetch does not seed either", seeds == 0)
+
+        fetch_running = false -- the fetch ended without swapping in new files
+        Cache.init()
+        check("Seeding happens once the fetch has ended", seeds == 1)
+
+        CatalogClient.isRefreshing = orig_refreshing
+        CatalogClient.loadBundledCatalog = orig_seed
+    else
+        print("SKIP\tstorefront_net_catalog could not be loaded: " .. tostring(CatalogClient))
+    end
+end
+
 io.open = real_open
 os.execute("rm -rf " .. work_dir)
 

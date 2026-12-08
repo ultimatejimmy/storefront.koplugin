@@ -65,6 +65,21 @@ local function readJsonFile(filepath)
 end
 
 local _seeding_in_progress = false
+local _seed_deferred = false
+
+--- Whether a background catalog fetch is running (its child process is building the cache).
+---@param CatalogClient table|nil|false already-loaded storefront_net_catalog, if any
+---@return boolean
+local function isCatalogFetchRunning(CatalogClient)
+    if CatalogClient == nil then
+        CatalogClient = package.loaded["storefront_net_catalog"]
+    end
+    if type(CatalogClient) ~= "table" or type(CatalogClient.isRefreshing) ~= "function" then
+        return false
+    end
+    local ok, running = pcall(CatalogClient.isRefreshing)
+    return ok and running == true
+end
 
 local function saveCachedCount(kind, count)
     local ok_set, StorefrontSettings = pcall(require, "storefront_settings")
@@ -116,6 +131,10 @@ end
 
 function Cache.init()
     if _seeding_in_progress then return end
+    if _loaded and _seed_deferred and not isCatalogFetchRunning() then
+        -- The fetch we waited for ended without swapping in new files: seed now
+        _loaded = false
+    end
     if _loaded then
         return
     end
@@ -137,7 +156,18 @@ function Cache.init()
     local has_patches = _data.patch and _data.patch.repos and #_data.patch.repos > 0
     local has_fonts   = _data.font and _data.font.repos and #_data.font.repos > 0
     
+    _seed_deferred = false
     if not has_plugins or not has_patches or not has_fonts then
+        local ok_cat, CatalogClient = pcall(require, "storefront_net_catalog")
+        if isCatalogFetchRunning(ok_cat and CatalogClient) then
+            -- A catalog fetch is already building fresh files in its child process.
+            -- Parsing the bundled catalog here too would put both at their memory peak
+            -- together; the fetch's swap invalidates this cache when it finishes.
+            _seed_deferred = true
+            logger.info("Storefront cache incomplete, waiting for the running catalog fetch instead of seeding")
+        end
+    end
+    if (not has_plugins or not has_patches or not has_fonts) and not _seed_deferred then
         _seeding_in_progress = true
         logger.info("Storefront cache incomplete (plugins:", tostring(has_plugins), "patches:", tostring(has_patches), "fonts:", tostring(has_fonts), "), seeding from bundled catalog...")
         local ok_cat, CatalogClient = pcall(require, "storefront_net_catalog")
