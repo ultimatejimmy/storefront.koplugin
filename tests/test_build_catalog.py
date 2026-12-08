@@ -153,6 +153,102 @@ class TestStorefrontForkIsolation(unittest.TestCase):
         self.assertEqual(lookup(fork_item).get("up", 0), 0)
 
 
+class TestPatchFileFiltering(unittest.TestCase):
+    """Patch repos often ship specs/tools next to the patch; only runnable patches should be offered."""
+
+    PEPE_TREE = [
+        "2-xray-story-so-far.lua",
+        "spec/patch_spec.lua",
+        "spec/plot_recap_spec.lua",
+        "spec/spec_helper.lua",
+        "tools/spec_runner.lua",
+    ]
+
+    def test_keeps_real_patches(self):
+        for path in [
+            "2-xray-story-so-far.lua",
+            "patches/2-foo.lua",
+            "patches/nested/10-bar.lua",
+            "2-disabled-patch.lua.disabled",
+            "Highlight Suite/2-highlight.lua",
+        ]:
+            self.assertTrue(build_catalog.is_installable_patch_path(path), path)
+
+    def test_skips_dev_folders_at_any_depth(self):
+        for path in [
+            "spec/2-foo.lua",
+            "specs/2-foo.lua",
+            "test/2-foo.lua",
+            "tests/2-foo.lua",
+            "tools/2-foo.lua",
+            "scripts/2-foo.lua",
+            ".github/2-foo.lua",
+            "patches/tests/2-foo.lua",
+            "Tests/2-foo.lua",
+        ]:
+            self.assertTrue(build_catalog.is_dev_lua_path(path), path)
+            self.assertFalse(build_catalog.is_installable_patch_path(path), path)
+
+    def test_skips_dev_filenames(self):
+        for path in ["2-foo_spec.lua", "2-foo_test.lua", "spec_helper.lua", "spec_runner.lua", "2-foo_spec.lua.disabled"]:
+            self.assertTrue(build_catalog.is_dev_lua_path(path), path)
+            self.assertFalse(build_catalog.is_installable_patch_path(path), path)
+
+    def test_skips_files_koreader_would_not_run(self):
+        # userpatch.lua only runs "<digits>-<name>.lua"
+        for path in ["main.lua", "_meta.lua", "guard.lua", "readinglog-styles/fair/draw.lua", "deprecated-2-foo.lua", "2-foo.txt", "2-.lua"]:
+            self.assertFalse(build_catalog.is_installable_patch_path(path), path)
+
+    def test_dev_folder_match_is_by_segment(self):
+        self.assertFalse(build_catalog.is_dev_lua_path("patches/2-testing.lua"))
+        self.assertFalse(build_catalog.is_dev_lua_path("my-tools-patches/2-foo.lua"))
+
+    def test_filter_entries_on_pepe_tree(self):
+        entries = [{"path": p, "filename": os.path.basename(p)} for p in self.PEPE_TREE]
+        kept = build_catalog.filter_patch_file_entries(entries)
+        self.assertEqual([e["path"] for e in kept], ["2-xray-story-so-far.lua"])
+
+    def test_filter_entries_handles_bad_input(self):
+        self.assertEqual(build_catalog.filter_patch_file_entries(None), [])
+        self.assertEqual(build_catalog.filter_patch_file_entries([None, "x", {}]), [])
+        # Older records may only carry a filename
+        self.assertEqual(len(build_catalog.filter_patch_file_entries([{"filename": "2-a.lua"}])), 1)
+
+    def test_fetch_patch_files_filters_tree(self):
+        tree = {"tree": [{"type": "blob", "path": p, "sha": "s", "size": 1} for p in self.PEPE_TREE]
+                + [{"type": "tree", "path": "spec"}, {"type": "blob", "path": "patches/3-other.lua"}]}
+        orig = build_catalog.make_request
+        build_catalog.make_request = lambda url: tree
+        try:
+            files = build_catalog.fetch_patch_files("Pepe-PL", "X-Ray_Story-So-Far-Patch", "main")
+        finally:
+            build_catalog.make_request = orig
+        self.assertEqual(sorted(f["path"] for f in files), ["2-xray-story-so-far.lua", "patches/3-other.lua"])
+
+    def _repo_item(self):
+        return {"id": 42, "name": "X-Ray_Story-So-Far-Patch", "full_name": "Pepe-PL/X-Ray_Story-So-Far-Patch",
+                "owner": {"login": "Pepe-PL"}, "default_branch": "main", "pushed_at": "2026-12-01T00:00:00Z"}
+
+    def test_cached_record_is_refiltered(self):
+        existing = {"pushed_at": "2026-12-01T00:00:00Z",
+                    "patch_files": [{"path": p, "filename": os.path.basename(p)} for p in self.PEPE_TREE]}
+        record, from_cache = build_catalog.process_single_repo(self._repo_item(), True, existing)
+        self.assertTrue(from_cache)
+        self.assertEqual([f["path"] for f in record["patch_files"]], ["2-xray-story-so-far.lua"])
+
+    def test_cached_record_with_only_dev_files_refetches(self):
+        existing = {"pushed_at": "2026-12-01T00:00:00Z", "patch_files": [{"path": "spec/spec_helper.lua"}]}
+        calls = []
+        orig = build_catalog.fetch_patch_files
+        build_catalog.fetch_patch_files = lambda o, r, b="main": calls.append(r) or []
+        try:
+            record, _ = build_catalog.process_single_repo(self._repo_item(), True, existing)
+        finally:
+            build_catalog.fetch_patch_files = orig
+        self.assertEqual(calls, ["X-Ray_Story-So-Far-Patch"])
+        self.assertIsNone(record)  # nothing installable anywhere -> dropped
+
+
 class TestMonorepoReleaseFiltering(unittest.TestCase):
     def test_is_valid_version_tag_prefixes(self):
         self.assertTrue(build_catalog.is_valid_version_tag("26.11.20"))

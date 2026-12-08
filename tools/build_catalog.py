@@ -450,6 +450,44 @@ def prefetch_releases_graphql(repos_to_fetch):
     return results
 
 
+# KOReader's userpatch loader only runs files named "<digits>-<name>.lua"
+# (frontend/userpatch.lua); ".disabled" is how users switch a patch off.
+PATCH_FILENAME_RE = re.compile(r"^\d+-.+\.lua(\.disabled)?$")
+DEV_FOLDER_NAMES = {"spec", "specs", "test", "tests", "tools", "scripts", ".github"}
+DEV_FILENAMES = {"spec_helper.lua", "spec_runner.lua"}
+
+
+def is_dev_lua_path(path):
+    """True for test/build code that ships in patch repos (spec/, tests/, *_spec.lua, ...)."""
+    if not path:
+        return False
+    parts = path.replace("\\", "/").lower().split("/")
+    if any(part in DEV_FOLDER_NAMES for part in parts[:-1]):
+        return True
+    filename = parts[-1]
+    if filename.endswith(".disabled"):
+        filename = filename[: -len(".disabled")]
+    return filename in DEV_FILENAMES or filename.endswith("_spec.lua") or filename.endswith("_test.lua")
+
+
+def is_installable_patch_path(path):
+    """True when a repo path is a user patch KOReader would actually run (e.g. patches/2-foo.lua)."""
+    if not path:
+        return False
+    filename = path.replace("\\", "/").rsplit("/", 1)[-1]
+    return bool(PATCH_FILENAME_RE.match(filename)) and not is_dev_lua_path(path)
+
+
+def filter_patch_file_entries(entries):
+    """Drop patch_files entries that are not installable patches (also used on cached records)."""
+    if not isinstance(entries, list):
+        return []
+    return [
+        e for e in entries
+        if isinstance(e, dict) and is_installable_patch_path(e.get("path") or e.get("filename") or "")
+    ]
+
+
 def fetch_patch_files(owner, repo, default_branch="main"):
     # Try default branch first, then common names
     branches_to_try = [default_branch]
@@ -464,7 +502,7 @@ def fetch_patch_files(owner, repo, default_branch="main"):
             patch_files = []
             for item in res["tree"]:
                 path = item.get("path", "")
-                if item.get("type") == "blob" and (path.endswith(".lua") or path.endswith(".lua.disabled")):
+                if item.get("type") == "blob" and is_installable_patch_path(path):
                     filename = os.path.basename(path)
                     patch_files.append({
                         "path": path,
@@ -537,9 +575,12 @@ def process_single_repo(repo_item, is_patch, existing_record=None, prefetch_map=
     # Incremental cache check: if repo git refs haven't been pushed since cached run,
     # reuse existing releases/patches (0 API requests)
     curr_pushed = record["pushed_at"]
+    # Cached patch_files are re-filtered so records built before the filter existed are cleaned too;
+    # if nothing installable remains, fall through to a fresh tree fetch.
+    cached_patch_files = filter_patch_file_entries(existing_record.get("patch_files")) if (is_patch and existing_record) else []
     if existing_record and curr_pushed and existing_record.get("pushed_at") == curr_pushed:
-        if is_patch and existing_record.get("patch_files"):
-            record["patch_files"] = existing_record["patch_files"]
+        if is_patch and cached_patch_files:
+            record["patch_files"] = cached_patch_files
             return record, True
         elif not is_patch and ("latest_release" in existing_record or "latest_prerelease" in existing_record):
             if "latest_release" in existing_record:
@@ -603,8 +644,8 @@ def process_single_repo(repo_item, is_patch, existing_record=None, prefetch_map=
     if is_patch:
         patch_files = fetch_patch_files(owner, repo_name, default_branch)
         if not patch_files:
-            if existing_record and existing_record.get("patch_files"):
-                record["patch_files"] = existing_record["patch_files"]
+            if cached_patch_files:
+                record["patch_files"] = cached_patch_files
                 return record, True
             return None, False  # Drop empty patch repos
         record["patch_files"] = patch_files
@@ -677,6 +718,8 @@ def process_repos(queries, is_patch=False, existing_by_id=None):
             except Exception as e:
                 repo = futures[future]
                 existing = existing_by_id.get(repo.get("id"))
+                if existing and is_patch and not existing.get("patch_files"):
+                    existing = None  # nothing installable left after filtering
                 if existing:
                     processed.append(existing)
                     cached_hits += 1
@@ -800,6 +843,9 @@ def main():
                     if p_id and (p_id not in existing_plugins_by_id or ("latest_release" in p or "latest_prerelease" in p)):
                         existing_plugins_by_id[p_id] = p
                 for pt in cat.get("patches", []):
+                    # Clean cached lists too; the exception fallback in process_repos reuses these as-is.
+                    if "patch_files" in pt:
+                        pt["patch_files"] = filter_patch_file_entries(pt.get("patch_files"))
                     pt_id = pt.get("id") or pt.get("repo_id")
                     if pt_id and (pt_id not in existing_patches_by_id or pt.get("patch_files")):
                         existing_patches_by_id[pt_id] = pt

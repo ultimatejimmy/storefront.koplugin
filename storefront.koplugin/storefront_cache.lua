@@ -419,6 +419,46 @@ function Cache.countRepos(kind)
     return _data[kind] and _data[kind].repos and #_data[kind].repos or 0
 end
 
+-- Mirrors is_installable_patch_path() in tools/build_catalog.py; keep the two in sync.
+local DEV_FOLDER_NAMES = {
+    spec = true, specs = true, test = true, tests = true,
+    tools = true, scripts = true, [".github"] = true,
+}
+local DEV_FILENAMES = { ["spec_helper.lua"] = true, ["spec_runner.lua"] = true }
+
+---True for test/build code shipped inside patch repos (spec/, tests/, *_spec.lua, ...).
+---@param path string|nil repo-relative path
+---@return boolean
+function Cache.isDevLuaPath(path)
+    if type(path) ~= "string" or path == "" then return false end
+    local normalized = path:gsub("\\", "/"):lower()
+    for segment in normalized:gmatch("([^/]+)/") do
+        if DEV_FOLDER_NAMES[segment] then return true end
+    end
+    local filename = (normalized:match("([^/]+)$") or normalized):gsub("%.disabled$", "")
+    return DEV_FILENAMES[filename] == true
+        or filename:match("_spec%.lua$") ~= nil
+        or filename:match("_test%.lua$") ~= nil
+end
+
+---True when a repo path is a user patch KOReader would run: frontend/userpatch.lua
+---only executes "<digits>-<name>.lua" (".disabled" is how users switch one off).
+---@param path string|nil repo-relative path
+---@return boolean
+function Cache.isInstallablePatchPath(path)
+    if type(path) ~= "string" or path == "" then return false end
+    local filename = path:gsub("\\", "/"):match("([^/]+)$")
+    if not filename then return false end
+    local base = filename:gsub("%.disabled$", "")
+    if not base:match("^%d+%-.+%.lua$") then return false end
+    return not Cache.isDevLuaPath(path)
+end
+
+local function isInstallableEntry(entry)
+    return type(entry) == "table"
+        and Cache.isInstallablePatchPath(entry.path ~= "" and entry.path or entry.filename)
+end
+
 function Cache.storePatchFiles(repo_id, entries, source_pushed_at, skip_save)
     repo_id = tonumber(repo_id)
     if not repo_id then return end
@@ -433,16 +473,19 @@ function Cache.storePatchFiles(repo_id, entries, source_pushed_at, skip_save)
     local patch_files = {}
     if entries then
         for _, entry in ipairs(entries) do
-            table.insert(patch_files, {
-                path = tostring(entry.path or ""),
-                filename = tostring(entry.filename or ""),
-                branch = tostring(entry.branch or ""),
-                sha = tostring(entry.sha or ""),
-                size = tonumber(entry.size) or 0,
-                download_url = tostring(entry.download_url or ""),
-                fetched_at = fetched_at,
-                source_pushed_at = tostring(source_pushed_at or ""),
-            })
+            -- Every writer (catalog import, tree refetch, patch manager) passes through here.
+            if isInstallableEntry(entry) then
+                table.insert(patch_files, {
+                    path = tostring(entry.path or ""),
+                    filename = tostring(entry.filename or ""),
+                    branch = tostring(entry.branch or ""),
+                    sha = tostring(entry.sha or ""),
+                    size = tonumber(entry.size) or 0,
+                    download_url = tostring(entry.download_url or ""),
+                    fetched_at = fetched_at,
+                    source_pushed_at = tostring(source_pushed_at or ""),
+                })
+            end
         end
     end
     repo.patch_files = patch_files
@@ -492,7 +535,10 @@ function Cache.listPatchFiles(repo_id)
     end
     local copy = {}
     for _, file in ipairs(repo.patch_files) do
-        table.insert(copy, file)
+        -- Rows cached before the filter existed may still hold dev/helper files.
+        if isInstallableEntry(file) then
+            table.insert(copy, file)
+        end
     end
     table.sort(copy, function(a, b)
         return tostring(a.filename):lower() < tostring(b.filename):lower()
