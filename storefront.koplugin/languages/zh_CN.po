@@ -889,6 +889,10 @@ msgstr "已取消下载。"
 msgid "Download failed: "
 msgstr "下载失败："
 
+# en-hash: 095738c5571fc3af7694ae630a100a6a
+msgid "Download mirror saved."
+msgstr "下载镜像已保存。"
+
 # en-hash: d804b94245bde55be9d4ffca062a5bf8
 msgid "Download options"
 msgstr "下载选项"
@@ -1260,6 +1264,10 @@ msgstr "超出 GitHub API 速率限制。请在 Storefront 设置中添加 GitHu
 # en-hash: 1c7d0190e4ba9f73f86c298338f784d9
 msgid "GitHub API rate limit exceeded. Please wait a few minutes and try again."
 msgstr "超出 GitHub API 请求频率限制。请等待几分钟后再试。"
+
+# en-hash: aa2372a38d86967524bedbccd9605852
+msgid "GitHub download mirror"
+msgstr "GitHub 下载镜像"
 
 # en-hash: 338e5ab2edd18c402bff7a5b4779882a
 msgid "GitHub personal access token"
@@ -1960,6 +1968,10 @@ msgstr "打开壁纸图库"
 # en-hash: 0da9511b88a62642518334bda95c7370
 msgid "Open details"
 msgstr "打开详情"
+
+# en-hash: 47b14c3fb36d470a4a36984be0101226
+msgid "Optional. If a download from GitHub fails or times out, Storefront retries it through this mirror. The file then passes through that third-party service."
+msgstr "可选。从 GitHub 下载失败或超时时，Storefront 会改用此镜像重试。文件将经由该第三方服务中转。"
 
 # en-hash: ea4f433fccde16a966c38244ee6fafdf
 msgid "Optional. Raises GitHub API rate limits."
@@ -2744,6 +2756,10 @@ msgstr "测试与预览"
 # en-hash: e60eb6a944962445b77455f99dd667be
 msgid "Text editor plugin is not available."
 msgstr "文本编辑器插件不可用。"
+
+# en-hash: ab3cf485fae939bbb528c060e374d106
+msgid "The mirror must be an http:// or https:// address."
+msgstr "镜像地址必须以 http:// 或 https:// 开头。"
 
 # en-hash: e4d909c290d0fb1ca068ffaddf22cbd0
 msgid "The quick brown fox jumps over the lazy dog."

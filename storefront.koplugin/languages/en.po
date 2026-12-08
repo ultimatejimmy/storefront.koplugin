@@ -668,6 +668,9 @@ msgstr "Download cancelled."
 msgid "Download failed: "
 msgstr "Download failed: "
 
+msgid "Download mirror saved."
+msgstr "Download mirror saved."
+
 msgid "Download options"
 msgstr "Download options"
 
@@ -946,6 +949,9 @@ msgstr "GitHub API rate limit exceeded. Add a GitHub token in Storefront setting
 
 msgid "GitHub API rate limit exceeded. Please wait a few minutes and try again."
 msgstr "GitHub API rate limit exceeded. Please wait a few minutes and try again."
+
+msgid "GitHub download mirror"
+msgstr "GitHub download mirror"
 
 msgid "GitHub personal access token"
 msgstr "GitHub personal access token"
@@ -1471,6 +1477,9 @@ msgstr "Open Wallpaper Collection Gallery"
 
 msgid "Open details"
 msgstr "Open details"
+
+msgid "Optional. If a download from GitHub fails or times out, Storefront retries it through this mirror. The file then passes through that third-party service."
+msgstr "Optional. If a download from GitHub fails or times out, Storefront retries it through this mirror. The file then passes through that third-party service."
 
 msgid "Optional. Raises GitHub API rate limits."
 msgstr "Optional. Raises GitHub API rate limits."
@@ -2059,6 +2068,9 @@ msgstr "Testing & Preview"
 
 msgid "Text editor plugin is not available."
 msgstr "Text editor plugin is not available."
+
+msgid "The mirror must be an http:// or https:// address."
+msgstr "The mirror must be an http:// or https:// address."
 
 msgid "The quick brown fox jumps over the lazy dog."
 msgstr "The quick brown fox jumps over the lazy dog."

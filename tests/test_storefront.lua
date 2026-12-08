@@ -174,6 +174,13 @@ local function runTests()
     local ok_patch_suite, patch_err = pcall(dofile, script_dir .. "storefront_patch_mgr_test.lua")
     assertTest(ok_patch_suite, "Patch Manager Suite Execution", patch_err)
 
+    -- ----------------------------------------------------
+    -- TEST 10: Download Mirror Suite Run
+    -- ----------------------------------------------------
+    print("\n--- TEST 10: Download Mirror Suite ---")
+    local ok_mirror_suite, mirror_err = pcall(dofile, script_dir .. "storefront_mirror_test.lua")
+    assertTest(ok_mirror_suite, "Download Mirror Suite Execution", mirror_err)
+
     print("\n==================================================")
     print(string.format("  SUMMARY: %d Passed, %d Failed", passed, failed))
     print("==================================================")

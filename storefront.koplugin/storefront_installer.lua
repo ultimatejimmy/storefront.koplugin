@@ -367,7 +367,7 @@ local function findMatchingAssetForUpdate(installed_asset_name, candidate_assets
 end
 
 
-local function downloadToFile(url, local_path)
+local function downloadToFileDirect(url, local_path)
     if not url or url == "" then
         return false, _("Missing URL")
     end
@@ -443,6 +443,27 @@ local function downloadToFile(url, local_path)
     end
 
     return true, nil
+end
+
+--- Downloads url to local_path. If the direct download from GitHub fails and
+--- the user configured a download mirror, retries once through the mirror.
+local function downloadToFile(url, local_path)
+    local ok, err = downloadToFileDirect(url, local_path)
+    if ok then
+        return true, nil
+    end
+    local ok_mirror, Mirror = pcall(require, "storefront_mirror")
+    local mirror_url = ok_mirror and Mirror and Mirror.fallbackUrl(url, err) or nil
+    if not mirror_url then
+        return false, err
+    end
+    logger.info("Storefront: direct download failed (" .. tostring(err) .. "), retrying via the configured mirror")
+    local mirror_ok, mirror_err = downloadToFileDirect(mirror_url, local_path)
+    if mirror_ok then
+        return true, nil
+    end
+    logger.warn("Storefront: mirror download failed:", tostring(mirror_err))
+    return false, err
 end
 
 local function extractReleaseNameFallback(repo)
