@@ -100,6 +100,10 @@ package.loaded["ffi/util"] = mock_ffiutil
 print("=== Running Storefront Memory Conductor Unit Tests ===")
 
 local Conductor = require("storefront_conductor")
+-- Mock child PIDs (101, 102, ...) could match real processes: never touch the real /proc
+local FAKE_PROC = "/tmp/storefront_conductor_test_proc"
+os.execute("rm -rf " .. FAKE_PROC .. " && mkdir -p " .. FAKE_PROC)
+Conductor._setProcRoot(FAKE_PROC)
 Conductor.installHooks()
 
 -- ----------------------------------------------------
@@ -262,7 +266,8 @@ do
     })
 
     check("Low memory triggers registered on_reclaim callback", reclaim_called == 1)
-    check("Low memory broadcasts MemoryReclaim event", #broadcast_events >= 1 and broadcast_events[1].name == "MemoryReclaim")
+    -- onMemoryReclaim is called directly on each plugin; a broadcast on top told plugins twice
+    check("Low memory reclaim sends no duplicate MemoryReclaim broadcast", #broadcast_events == 0)
     check("Task proceeds once reclaim raises available RAM above threshold", ran_after_reclaim == true)
 
     -- Reclaim cooldown prevents thrashing within 5s
@@ -662,7 +667,8 @@ do
         end,
     })
     fake_t = 4011
-    flushTimers(1, 10)
+    -- The job's cost sampler and the memory watcher are scheduled ahead of the lease timer
+    flushTimers(5, 10)
     local stats = Conductor.getStats()
     check("Lease expiry cancels the task and the plugin's background work", task_cancels == 1 and plugin_cancels == 1)
     check("Lease expiry is counted once and not as a completion", stats.lease_expirations == 1 and stats.slots_completed == 0)
@@ -1100,6 +1106,346 @@ do
     Conductor.setTimerInterception(true)
     os.remove(path)
 end
+
+-- ----------------------------------------------------
+-- Test 27: Reclaim tells each plugin once and skips the plugin it runs for
+-- ----------------------------------------------------
+do
+    local path = resetScenario(HEALTHY_MEM)
+    local calls = { xray = 0, nimbus = 0, plain = 0 }
+    -- X-Ray listens both ways: registerPlugin's on_reclaim and an onMemoryReclaim method
+    Conductor.registerPlugin({ plugin = "xray", on_reclaim = function() calls.xray = calls.xray + 1 end })
+    local reader = {
+        { path = "/x/plugins/xray.koplugin", onMemoryReclaim = function() calls.xray = calls.xray + 1 end },
+        { path = "/x/plugins/nimbus.koplugin", onMemoryReclaim = function() calls.nimbus = calls.nimbus + 1 end },
+        { onMemoryReclaim = function() calls.plain = calls.plain + 1 end },
+    }
+    mock_uimanager._window_stack = { { widget = reader } }
+
+    local res = Conductor.reclaimMemory("soft", nil, true)
+    check("A plugin listening two ways is told once", calls.xray == 1)
+    check("Method-only plugins and plain widgets are told", calls.nimbus == 1 and calls.plain == 1)
+    check("Reclaim reports how many plugins it told", res.plugins_notified == 2)
+    check("Reclaim reports heap freed", type(res.heap_freed_kb) == "number" and res.heap_freed_kb >= 0)
+
+    Conductor.reclaimMemory("soft", "nimbus", true)
+    check("The plugin a reclaim runs for is not told to drop its caches", calls.nimbus == 1 and calls.xray == 2)
+    mock_uimanager._window_stack = {}
+    os.remove(path)
+end
+
+-- ----------------------------------------------------
+-- Test 28: API compatibility and safety
+-- ----------------------------------------------------
+do
+    local path = resetScenario(HEALTHY_MEM)
+    check("API_VERSION is exposed for feature detection", Conductor.API_VERSION == 2)
+
+    -- Not a tail call, so the plugin's frame stays on the stack
+    local from_plugin = assert(compile([[
+        local C = ...
+        local id = C.identifyCallerPlugin(10)
+        return id
+    ]], "@/x/plugins/nimbus.koplugin/main.lua"))
+    check("identifyCallerPlugin still accepts the old numeric argument", from_plugin(Conductor) == "nimbus")
+
+    Conductor.setEnabled(false)
+    local ok = pcall(Conductor.requestSlot, { plugin = "sink", run = function() error("boom") end })
+    check("A failing task does not crash the caller when the Conductor is disabled", ok)
+    Conductor.setEnabled(true)
+
+    check("Old switch names still work", Conductor.setTimerInterception == Conductor.setManageOtherPlugins
+        and Conductor.isTimerInterceptionEnabled == Conductor.isManagingOtherPlugins)
+    os.remove(path)
+end
+
+-- ----------------------------------------------------
+-- Test 29: Forks are credited to the running job; the switch skips the pre-fork GC for other plugins
+-- ----------------------------------------------------
+do
+    local path = resetScenario(HEALTHY_MEM)
+    local fake_t = 10000
+    Conductor.setClock(function() return fake_t end)
+
+    local job_done
+    Conductor.requestSlot({ plugin = "beeline", task = "inbox", priority = "idle_bg", lease_s = 10,
+        run = function(done) job_done = done end })
+    -- The fork happens from code whose stack does not show the plugin (e.g. a network reply):
+    -- a core-path chunk run in its own coroutine, so no plugin frame is on the stack
+    local fork_from_core = assert(compile([[
+        local ffiutil = ...
+        local pid = ffiutil.runInSubProcess(function() end, true)
+        return pid
+    ]], "@/x/frontend/ui/network/reply.lua"))
+    local pid = coroutine.wrap(fork_from_core)(mock_ffiutil)
+    check("A fork during a job is credited to that job's plugin", Conductor.hasActiveSubprocessForPlugin("beeline"))
+    fake_t = fake_t + 11
+    flushTimers(5, 10)
+    check("The job's lease extends while its child process runs", Conductor.getStats().lease_expirations == 0)
+    running_pids[pid] = nil
+    mock_ffiutil.isSubProcessDone(pid)
+    job_done()
+
+    local stabilized = 0
+    local orig_stabilize = Conductor.stabilizeBeforeFork
+    Conductor.stabilizeBeforeFork = function(...) stabilized = stabilized + 1; return orig_stabilize(...) end
+    local fork_from_plugin = assert(compile([[
+        local ffiutil = ...
+        local pid = ffiutil.runInSubProcess(function() end, true)
+        return pid
+    ]], "@/x/plugins/glimpse.koplugin/main.lua"))
+    local pid2 = fork_from_plugin(mock_ffiutil)
+    check("Other plugins' forks get the pre-fork GC while managed", stabilized == 1)
+    Conductor.setManageOtherPlugins(false)
+    local pid3 = fork_from_plugin(mock_ffiutil)
+    check("Turning management off skips the pre-fork GC for other plugins", stabilized == 1)
+    check("Child processes are still tracked with management off", Conductor.getActiveSubprocessCount() == 2)
+    Conductor.setManageOtherPlugins(true)
+    Conductor.stabilizeBeforeFork = orig_stabilize
+    for _, p in ipairs({ pid2, pid3 }) do running_pids[p] = nil; mock_ffiutil.isSubProcessDone(p) end
+    os.remove(path)
+end
+
+-- Kindle-sized meminfo with a chosen amount free (low-memory device: soft 45 MB, critical 28 MB)
+local function kindleMem(free_mb)
+    return string.format("MemTotal: 247852 kB\nMemFree: %d kB\nBuffers: 0 kB\nCached: 0 kB\n", free_mb * 1024)
+end
+
+-- ----------------------------------------------------
+-- Test 30: A job's memory cost is learned from the drop in free memory while it runs
+-- ----------------------------------------------------
+do
+    local path = resetScenario(kindleMem(120))
+    local fake_t = 11000
+    Conductor.setClock(function() return fake_t end)
+
+    local finish
+    Conductor.requestSlot({ plugin = "storefront", task = "catalog_sync", priority = "idle_bg",
+        run = function(done) finish = done end })
+    writeMeminfo(path, kindleMem(70)) -- the job's child process takes 50 MB
+    fake_t = fake_t + 1.5
+    flushTimers(10, 2)
+    writeMeminfo(path, kindleMem(95))
+    finish()
+    local cost = Profiles.jobCost("storefront:catalog_sync")
+    check("Job cost is the biggest drop seen while it ran", cost == 50 * 1024)
+
+    Profiles.recordJobCost("storefront:catalog_sync", 10 * 1024)
+    check("One smaller run only lets the learned cost decay slowly", Profiles.jobCost("storefront:catalog_sync") >= 40 * 1024)
+    os.remove(path)
+end
+
+-- ----------------------------------------------------
+-- Test 31: A job waits until there is room for its learned cost
+-- ----------------------------------------------------
+do
+    local path = resetScenario(kindleMem(60)) -- above the 45 MB soft floor
+    local fake_t = 12000
+    Conductor.setClock(function() return fake_t end)
+    Profiles.recordJobCost("storefront:catalog_sync", 50 * 1024) -- needs 28 + 50 = 78 MB
+
+    local ran, rejected = false, nil
+    Conductor.requestSlot({ plugin = "storefront", task = "catalog_sync", priority = "idle_bg", sync = true,
+        run = function() ran = true end, on_rejected = function(r) rejected = r end })
+    check("A job does not start without room for its learned cost", not ran and Conductor.getStats().slots_deferred_cost == 1)
+
+    writeMeminfo(path, kindleMem(120))
+    fake_t = fake_t + 3
+    flushTimers(20, 5)
+    check("The job starts once there is room", ran and rejected == nil)
+
+    -- Never enough room: an idle job is skipped after its waits, like a low-memory rejection
+    local path2 = resetScenario(kindleMem(60))
+    Conductor.setClock(function() return fake_t end)
+    Profiles.recordJobCost("xray:scan", 50 * 1024)
+    local scan_ran, scan_rejected = false, nil
+    Conductor.requestSlot({ plugin = "xray", task = "scan", priority = "idle_bg", sync = true,
+        run = function() scan_ran = true end, on_rejected = function(r) scan_rejected = r end })
+    for _ = 1, 10 do
+        fake_t = fake_t + 20
+        flushTimers(5, 20)
+    end
+    check("An idle job with no room after 4 waits is skipped", not scan_ran and scan_rejected == "low_memory"
+        and Conductor.getStats().slots_deferred_cost == 4)
+
+    -- Interactive work still runs after its waits
+    local path3 = resetScenario(kindleMem(60))
+    Conductor.setClock(function() return fake_t end)
+    Profiles.recordJobCost("sink:push", 50 * 1024)
+    local push_ran = false
+    Conductor.requestSlot({ plugin = "sink", task = "push", priority = "interactive_bg", sync = true,
+        run = function() push_ran = true end })
+    for _ = 1, 10 do
+        fake_t = fake_t + 20
+        flushTimers(5, 20)
+    end
+    check("Interactive work runs anyway after its waits", push_ran)
+    os.remove(path); os.remove(path2); os.remove(path3)
+end
+
+-- ----------------------------------------------------
+-- Test 32: The memory watcher stops a background job when the user needs the memory
+-- ----------------------------------------------------
+do
+    local path = resetScenario(kindleMem(120))
+    local fake_t = 13000
+    Conductor.setClock(function() return fake_t end)
+    local cancelled, rejected, plugin_cancel = false, nil, 0
+    Conductor.registerPlugin({ plugin = "nimbus", on_cancel_bg = function() plugin_cancel = plugin_cancel + 1 end })
+    Conductor.requestSlot({ plugin = "nimbus", task = "sync", priority = "idle_bg",
+        run = function() end, cancel = function() cancelled = true end,
+        on_rejected = function(r) rejected = r end })
+
+    writeMeminfo(path, kindleMem(35)) -- below soft: caches are reclaimed, the job keeps running
+    fake_t = fake_t + 1.1
+    flushTimers(3, 1)
+    check("Below the soft floor the watcher reclaims but lets the job run", not cancelled and Conductor.getStats().reclaims_soft >= 1)
+
+    writeMeminfo(path, kindleMem(20)) -- the user opened something heavy: below critical
+    fake_t = fake_t + 11
+    flushTimers(3, 1)
+    check("Below the critical floor the running job is stopped", cancelled and plugin_cancel == 1 and rejected == "low_memory")
+    check("The stop is counted", Conductor.getStats().slots_preempted_low_mem == 1)
+
+    scheduled_timers = {}
+    writeMeminfo(path, kindleMem(120))
+    flushTimers(5, 2)
+    check("The watcher stops once no background work runs", #scheduled_timers == 0)
+    os.remove(path)
+end
+
+-- ----------------------------------------------------
+-- Test 33: Child processes are made the out-of-memory killer's first choice
+-- ----------------------------------------------------
+do
+    local path = resetScenario(HEALTHY_MEM)
+    local function adjOf(pid)
+        local f = io.open(FAKE_PROC .. "/" .. pid .. "/oom_score_adj")
+        if not f then return nil end
+        local v = f:read("*a"); f:close(); return v
+    end
+    local fork_from = function(plugin)
+        local chunk = assert(compile([[
+            local ffiutil = ...
+            local pid = ffiutil.runInSubProcess(function() end, true)
+            return pid
+        ]], "@/x/plugins/" .. plugin .. ".koplugin/main.lua"))
+        os.execute("mkdir -p " .. FAKE_PROC .. "/" .. (next_pid + 1))
+        return chunk(mock_ffiutil)
+    end
+
+    local pid1 = fork_from("glimpse")
+    check("Another plugin's child is deprioritized while managed", adjOf(pid1) == "800")
+    Conductor.setManageOtherPlugins(false)
+    local pid2 = fork_from("glimpse")
+    check("It is left alone with management off", adjOf(pid2) == nil or adjOf(pid2) == "")
+    Conductor.registerPlugin({ plugin = "xray" })
+    local pid3 = fork_from("xray")
+    check("An API plugin's child is always deprioritized", adjOf(pid3) == "800")
+    Conductor.setManageOtherPlugins(true)
+    check("Deprioritized children are counted", Conductor.getStats().children_deprioritized == 2)
+    for _, p in ipairs({ pid1, pid2, pid3 }) do running_pids[p] = nil; mock_ffiutil.isSubProcessDone(p) end
+    os.remove(path)
+end
+
+-- ----------------------------------------------------
+-- Test 34: User input triggers a cheap memory check, at most every 5 s
+-- ----------------------------------------------------
+do
+    local path = resetScenario(kindleMem(35)) -- below the soft floor, nothing in the background
+    local fake_t = 14000
+    Conductor.setClock(function() return fake_t end)
+    Conductor.noteUserInput()
+    check("A tap with low memory reclaims caches", Conductor.getStats().reclaims_soft == 1)
+    fake_t = fake_t + 2
+    Conductor.noteUserInput()
+    check("Taps within 5 s do not check again", Conductor.getStats().input_memory_checks == 1)
+    fake_t = fake_t + 10
+    Conductor.noteUserInput()
+    check("A later tap checks again", Conductor.getStats().input_memory_checks == 2)
+    os.remove(path)
+end
+
+-- ----------------------------------------------------
+-- Test 35: Learned job costs are saved and loaded with the timer profiles
+-- ----------------------------------------------------
+do
+    Profiles.reset()
+    local file = "/tmp/test_conductor_job_costs.json"
+    os.remove(file)
+    Profiles.recordJobCost("storefront:catalog_sync", 40000)
+    check("A new job cost makes the profiles worth saving", Profiles.save(file) == true)
+    Profiles.reset()
+    Profiles.load(file)
+    check("Job costs load in the next session", Profiles.jobCost("storefront:catalog_sync") == 40000)
+    os.remove(file)
+end
+
+-- ----------------------------------------------------
+-- Test 36: No garbage collection while a child process shares KOReader's pages
+-- ----------------------------------------------------
+do
+    local path = resetScenario(HEALTHY_MEM)
+    local gc_calls = {}
+    local real_gc = collectgarbage
+    _G.collectgarbage = function(opt, ...)
+        if opt == "collect" or opt == "step" then gc_calls[#gc_calls + 1] = opt end
+        return real_gc(opt, ...)
+    end
+
+    Conductor.reclaimMemory("critical", nil, true)
+    check("With no child, a critical reclaim collects garbage", #gc_calls == 1 and gc_calls[1] == "collect")
+
+    local pid = mock_ffiutil.runInSubProcess(function() end, true) -- its own pre-fork GC counts once
+    gc_calls = {}
+    Conductor.reclaimMemory("critical", nil, true)
+    check("With a child alive, reclaim frees caches but skips the collection", #gc_calls == 0)
+    Conductor.stabilizeBeforeFork("xray", true)
+    check("The pre-fork collection is skipped while another child is alive", #gc_calls == 0)
+    check("Skipped collections are counted", Conductor.getStats().gc_skipped_for_child == 2)
+
+    _G.collectgarbage = real_gc
+    running_pids[pid] = nil
+    mock_ffiutil.isSubProcessDone(pid)
+    os.remove(path)
+end
+
+-- ----------------------------------------------------
+-- Test 37: A timer that starts children waits for its own plugin's running child
+-- ----------------------------------------------------
+do
+    local path = resetScenario(HEALTHY_MEM)
+    local fake_t = 15000
+    Conductor.setClock(function() return fake_t end)
+    local plugin_chunk = assert(compile([[
+        local ffiutil, ui, timer_body = ...
+        local function startJob()
+            timer_body()
+            ffiutil.runInSubProcess(function() end, true)
+        end
+        ui:scheduleIn(3, startJob)
+        return startJob
+    ]], "@/x/plugins/heavyfork.koplugin/main.lua"))
+    local starts = 0
+    local job = plugin_chunk(mock_ffiutil, mock_uimanager, function() starts = starts + 1 end)
+    fireLastTimer() -- first run: learned as a timer that starts children
+    local first_pid = next_pid
+    check("The forking timer is learned", Profiles.startsChildren(Conductor.timerKey(job)))
+
+    plugin_chunk(mock_ffiutil, mock_uimanager, function() starts = starts + 1 end)
+    -- the chunk defines a new closure each call; same file and line, so the same key
+    fireLastTimer()
+    check("It waits while its own plugin's child is still running", starts == 1)
+    running_pids[first_pid] = nil
+    mock_ffiutil.isSubProcessDone(first_pid)
+    flushTimers()
+    check("It runs once that child has finished", starts == 2)
+    running_pids[next_pid] = nil
+    mock_ffiutil.isSubProcessDone(next_pid)
+    os.remove(path)
+end
+
+os.execute("rm -rf " .. FAKE_PROC)
 
 print("=== Storefront Memory Conductor Tests Summary ===")
 print(string.format("Total Failures: %d", failures))

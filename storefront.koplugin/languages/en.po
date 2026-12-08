@@ -506,6 +506,9 @@ msgstr "Connecting…"
 msgid "Continue"
 msgstr "Continue"
 
+msgid "Coordinate other plugins"
+msgstr "Coordinate other plugins"
+
 msgid "Copied to '%s'."
 msgstr "Copied to '%s'."
 
@@ -967,6 +970,9 @@ msgstr "Go to page"
 
 msgid "HTTP error"
 msgstr "HTTP error"
+
+msgid "Heavy background work from other plugins will wait while memory is low or another job is running."
+msgstr "Heavy background work from other plugins will wait while memory is low or another job is running."
 
 msgid "Hourly"
 msgstr "Hourly"
@@ -1486,6 +1492,9 @@ msgstr "Options ▾"
 
 msgid "Origin"
 msgstr "Origin"
+
+msgid "Other plugins will run without coordination. Storefront's own memory protection stays on."
+msgstr "Other plugins will run without coordination. Storefront's own memory protection stays on."
 
 msgid "Owner"
 msgstr "Owner"

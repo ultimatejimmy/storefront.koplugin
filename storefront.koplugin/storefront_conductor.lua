@@ -23,6 +23,11 @@ if not ok_log then StorefrontLogger = nil end
 
 local Conductor = {}
 
+--- API version, for feature detection by plugins that integrate optionally.
+--- 2: heavy-timer learning, setManageOtherPlugins, reclaim tells each plugin once,
+---    reclaimMemory returns plugins_notified and heap_freed_kb.
+Conductor.API_VERSION = 2
+
 -- Ensure a single shared instance regardless of require path (e.g. "storefront_conductor")
 if not package.loaded["storefront_conductor"] then
     package.loaded["storefront_conductor"] = Conductor
@@ -52,6 +57,11 @@ local DEFERRAL_BACKOFF_S          = 0.5
 local MEMORY_CHECK_TTL_S          = 1.0
 local MAX_HEAVY_HOLD_S            = 30
 local USER_ACTIVE_WINDOW_S        = 2.0
+local COST_SAMPLE_INTERVAL_S      = 1.0
+local MAX_COST_DEFERRALS          = 4      -- waits of 2, 4, 8 and 16 s for room to run
+local WATCH_INTERVAL_S            = 1.0
+local INPUT_MEM_CHECK_INTERVAL_S  = 5.0
+local CHILD_OOM_SCORE_ADJ         = 800    -- the kernel kills a background child before KOReader
 local PROFILES_FILE               = "storefront_timer_profiles.json"
 local SESSION_STATE_FILE          = "storefront_session_state.json"
 
@@ -87,6 +97,9 @@ local _last_avail_kb = nil
 local _session_started = false
 local _previous_session = nil
 local _timer_keys = setmetatable({}, { __mode = "k" })
+local _watcher_running = false
+local _last_input_mem_check = -999
+local _proc_root = "/proc"
 
 local _seq = 0
 local _queue = {}
@@ -111,6 +124,11 @@ local function newStats()
         timers_measured = 0,
         timers_held_heavy = 0,
         timers_hold_expired = 0,
+        slots_deferred_cost = 0,
+        slots_preempted_low_mem = 0,
+        children_deprioritized = 0,
+        input_memory_checks = 0,
+        gc_skipped_for_child = 0,
         slots_rejected_suspended = 0,
         slots_preempted = 0,
         lease_expirations = 0,
@@ -212,17 +230,23 @@ function Conductor.isEnabled()
     return _enabled
 end
 
---- Turns interception of other plugins' timers on or off. The requestSlot queue,
---- fork tracking, cache reclaim and the session report keep working either way.
+--- Turns management of other plugins on or off: intercepting and holding their heavy
+--- timers, and the full garbage collection before their child processes. The
+--- requestSlot queue, child-process tracking, cache reclaim and the session report
+--- keep working either way. Storefront's "Coordinate other plugins" setting drives this.
 ---@param enabled boolean
-function Conductor.setTimerInterception(enabled)
+function Conductor.setManageOtherPlugins(enabled)
     _timer_interception = (enabled ~= false)
 end
 
 ---@return boolean
-function Conductor.isTimerInterceptionEnabled()
+function Conductor.isManagingOtherPlugins()
     return _timer_interception
 end
+
+-- Names from 26.12.8-beta, kept for compatibility
+Conductor.setTimerInterception = Conductor.setManageOtherPlugins
+Conductor.isTimerInterceptionEnabled = Conductor.isManagingOtherPlugins
 
 --- Overrides the /proc/meminfo path (primarily for unit tests).
 ---@param path string|nil
@@ -331,6 +355,12 @@ local function isMemoryTight()
     _tight_cached = available_kb ~= nil and available_kb < Conductor.getThresholds().soft_min_free_kb
     _tight_checked_at = now
     return _tight_cached
+end
+
+--- Whether any tracked child process may still be sharing pages with KOReader.
+---@return boolean
+local function childProcessAlive()
+    return next(_active_subprocesses) ~= nil
 end
 
 --- Probes and prunes finished or hard-expired subprocesses without prematurely
@@ -455,6 +485,12 @@ end
 ---@param opts table|nil { deep?: boolean, max_depth?: number }
 ---@return string|nil
 function Conductor.identifyCallerPlugin(opts)
+    if type(opts) == "number" then
+        -- Older signature: identifyCallerPlugin(max_depth) walked the whole stack
+        opts = { deep = true, max_depth = opts }
+    elseif type(opts) ~= "table" then
+        opts = nil
+    end
     local deep = opts and opts.deep
     local max_depth = (opts and opts.max_depth) or 10
     for level = 2, max_depth do
@@ -554,11 +590,24 @@ local function reclaimBuiltInProfiles(level, exclude_plugin)
     end
 end
 
+--- Returns the plugin a widget belongs to, from the plugin folder KOReader records on it.
+---@param node table
+---@return string|nil
+local function pluginIdOfNode(node)
+    local path = rawget(node, "path") or node.path
+    if type(path) ~= "string" then return nil end
+    return Conductor.extractPluginFromSource(path .. "/")
+end
+
 --- Directly invokes onMemoryReclaim(level) on all child widgets inside _window_stack containers
 --- so a single plugin returning `true` cannot short-circuit WidgetContainer:propagateEvent.
+--- Each plugin is told once: plugins in `notified` (already called through registerPlugin's
+--- on_reclaim) and the excluded plugin are skipped.
 ---@param UIManager table|nil
 ---@param level string
-local function fanOutWindowStackReclaim(UIManager, level)
+---@param notified table set of plugin ids already told; updated in place
+---@param exclude_plugin string|nil
+local function fanOutWindowStackReclaim(UIManager, level, notified, exclude_plugin)
     if not UIManager or type(UIManager._window_stack) ~= "table" then
         return
     end
@@ -569,7 +618,11 @@ local function fanOutWindowStackReclaim(UIManager, level)
         end
         visited[node] = true
         if type(node.onMemoryReclaim) == "function" then
-            pcall(node.onMemoryReclaim, node, level)
+            local plugin_id = pluginIdOfNode(node)
+            if not plugin_id or (plugin_id ~= exclude_plugin and not notified[plugin_id]) then
+                if plugin_id then notified[plugin_id] = true end
+                pcall(node.onMemoryReclaim, node, level)
+            end
         end
         for i = 1, #node do
             local child = node[i]
@@ -622,12 +675,17 @@ function Conductor.reclaimMemory(level, exclude_plugin, force)
 
     local exclude_lower = exclude_plugin and tostring(exclude_plugin):lower() or nil
     local before_avail_kb = readAvailableKb()
+    local heap_before_kb = collectgarbage("count")
     logInfo(string.format("reclaimMemory(%s) triggered (avail=%s KB, heap=%d KB)",
-        level, tostring(before_avail_kb), math.floor(collectgarbage("count"))))
+        level, tostring(before_avail_kb), math.floor(heap_before_kb)))
+
+    -- Every plugin is told once per reclaim, however many ways it listens
+    local notified = {}
 
     -- 1. Invoke explicitly registered plugin reclaim callbacks
     for id, profile in pairs(_registered_plugins) do
         if id ~= exclude_lower and type(profile.on_reclaim) == "function" then
+            notified[id] = true
             local ok, err = pcall(profile.on_reclaim, level)
             if not ok then
                 logWarn("on_reclaim error in " .. id .. ": " .. tostring(err))
@@ -638,27 +696,30 @@ function Conductor.reclaimMemory(level, exclude_plugin, force)
     -- 2. Run built-in safe profiles for known plugins
     reclaimBuiltInProfiles(level, exclude_lower)
 
-    -- 3. Fan out directly to all container children (immune to propagateEvent short-circuiting)
+    -- 3. Call onMemoryReclaim directly on each plugin and window (immune to
+    --    propagateEvent short-circuiting). This reaches every widget a broadcast
+    --    would, so no separate Event broadcast is sent: that told plugins twice.
     local UIManager = getUIManager()
-    fanOutWindowStackReclaim(UIManager, level)
+    fanOutWindowStackReclaim(UIManager, level, notified, exclude_lower)
 
-    -- 4. Broadcast standard KOReader MemoryReclaim event for custom handleEvent listeners
-    local ok_ev, Event = pcall(require, "ui/event")
-    if UIManager and type(UIManager.broadcastEvent) == "function" and ok_ev and Event and type(Event.new) == "function" then
-        pcall(function()
-            UIManager:broadcastEvent(Event:new("MemoryReclaim", level))
-        end)
-    end
-
-    -- 5. Reclaim unreferenced LuaJIT objects
-    if level == "critical" then
+    -- 4. Reclaim unreferenced LuaJIT objects, unless a child process is alive: a collection
+    --    writes to every heap page, so the kernel would copy each page the child still
+    --    shares, using more memory exactly when it is tightest. The dropped caches are
+    --    collected once the child has finished.
+    if childProcessAlive() then
+        _stats.gc_skipped_for_child = _stats.gc_skipped_for_child + 1
+    elseif level == "critical" then
         collectgarbage("collect")
     else
         collectgarbage("step", 200)
     end
 
+    local notified_count = 0
+    for _ in pairs(notified) do notified_count = notified_count + 1 end
     return {
         level = level,
+        plugins_notified = notified_count,
+        heap_freed_kb = math.max(0, math.floor(heap_before_kb - collectgarbage("count"))),
         before_avail_kb = before_avail_kb,
         after_avail_kb = readAvailableKb(),
     }
@@ -680,8 +741,13 @@ function Conductor.stabilizeBeforeFork(caller_plugin, force)
     if available_kb and available_kb < Conductor.getThresholds().soft_min_free_kb then
         Conductor.reclaimMemory("soft", caller_plugin)
     end
-    -- Shrink the parent heap at the moment of fork(); later parent GC can still dirty pages
-    collectgarbage("collect")
+    -- Shrink the parent heap at the moment of fork(); later parent GC can still dirty pages.
+    -- Skipped while another child is alive: it would copy the pages that child shares.
+    if childProcessAlive() then
+        _stats.gc_skipped_for_child = _stats.gc_skipped_for_child + 1
+    else
+        collectgarbage("collect")
+    end
     return true
 end
 
@@ -748,6 +814,48 @@ local function deferTask(task)
     sortQueue()
 end
 
+--- Puts a requestSlot job back in the queue because there is not yet room for its
+--- learned memory cost. Waits 2, 4, 8, then 16 s.
+---@param task table
+local function deferForCost(task)
+    task.cost_deferrals = (task.cost_deferrals or 0) + 1
+    task.not_before = nowSeconds() + 2 ^ task.cost_deferrals
+    _seq = _seq + 1
+    task.seq = _seq
+    _stats.slots_deferred_cost = _stats.slots_deferred_cost + 1
+    table.insert(_queue, task)
+    sortQueue()
+end
+
+local function jobKey(task)
+    return tostring(task.plugin) .. ":" .. tostring(task.task)
+end
+
+local ensureWatcher -- defined with the memory watcher below
+
+--- Samples a running job's memory use: the drop in available memory since it started.
+---@param task table
+local function sampleJobCost(task)
+    if not task.cost_start_kb then return end
+    local available_kb = readAvailableKb()
+    if available_kb then
+        task.cost_peak_kb = math.max(task.cost_peak_kb or 0, task.cost_start_kb - available_kb)
+    end
+end
+
+local function startCostSampler(task)
+    task.cost_start_kb = readAvailableKb()
+    task.cost_peak_kb = 0
+    -- A sync job finishes before any timer could fire; done() takes its one sample
+    if not task.cost_start_kb or task.sync then return end
+    local function tick()
+        if task.finished or _active_task ~= task then return end
+        sampleJobCost(task)
+        scheduleInternal(COST_SAMPLE_INTERVAL_S, tick)
+    end
+    scheduleInternal(COST_SAMPLE_INTERVAL_S, tick)
+end
+
 reportState = function()
     -- Held timers finish within the same tick, so only real background jobs are listed
     local jobs = {}
@@ -776,14 +884,37 @@ local function executeTask(task)
         if min_kb == nil then
             min_kb = task.priority == "idle_bg" and thresholds.soft_min_free_kb or critical_kb
         end
-        local available_kb = min_kb > 0 and readAvailableKb() or nil
+        -- A job that has run before needs room for its learned peak on top of the critical floor
+        local cost_kb = (not task.transparent) and Profiles.jobCost(jobKey(task)) or nil
+        if cost_kb and cost_kb <= 0 then cost_kb = nil end
+        local need_kb = cost_kb and math.max(min_kb, critical_kb + cost_kb) or min_kb
+        local available_kb = need_kb > 0 and readAvailableKb() or nil
 
-        if available_kb and available_kb < min_kb then
+        if available_kb and available_kb < need_kb then
             Conductor.reclaimMemory("soft", task.plugin)
             available_kb = readAvailableKb()
-            if available_kb and available_kb < critical_kb then
+            if available_kb and (available_kb < critical_kb or (cost_kb and available_kb < critical_kb + cost_kb)) then
                 Conductor.reclaimMemory("critical", task.plugin)
                 available_kb = readAvailableKb()
+            end
+            if available_kb and cost_kb and available_kb >= critical_kb and available_kb < critical_kb + cost_kb then
+                local label = string.format("%s:%s (needs ~%d KB, %d KB free)",
+                    tostring(task.plugin), tostring(task.task), cost_kb, available_kb)
+                if (task.cost_deferrals or 0) < MAX_COST_DEFERRALS then
+                    deferForCost(task)
+                    logInfo("waiting for room to run " .. label)
+                    schedulePump(0.1)
+                    return
+                elseif task.priority == "idle_bg" then
+                    _stats.slots_rejected_low_mem = _stats.slots_rejected_low_mem + 1
+                    logWarn("skipping " .. label .. ": no room after repeated waits")
+                    if type(task.on_rejected) == "function" then
+                        pcall(task.on_rejected, "low_memory")
+                    end
+                    schedulePump(0.1)
+                    return
+                end
+                logWarn("running " .. label .. " anyway: interactive work after repeated waits")
             end
             if available_kb and available_kb < critical_kb and task.priority == "idle_bg" then
                 local label = string.format("%s:%s (%d KB avail < %d KB)",
@@ -847,10 +978,18 @@ local function executeTask(task)
 
     _active_task = task
     task.started_at = nowSeconds()
-    if not task.transparent then reportState() end
+    if not task.transparent then
+        reportState()
+        startCostSampler(task)
+        if not task.sync then ensureWatcher() end
+    end
 
     local function done()
         if task.finished then return end
+        if not task.transparent and task.cost_start_kb then
+            sampleJobCost(task)
+            Profiles.recordJobCost(jobKey(task), task.cost_peak_kb)
+        end
         task.finished = true
         if _active_task == task then
             _active_task = nil
@@ -863,7 +1002,7 @@ local function executeTask(task)
             return
         end
         _last_bg_finish_ts = nowSeconds()
-        collectgarbage("step", 100)
+        if not childProcessAlive() then collectgarbage("step", 100) end
         schedulePump(math.max(0.05, _cooldown_s))
     end
 
@@ -969,6 +1108,49 @@ local function makeHandle(task)
     }
 end
 
+local function backgroundActive()
+    return (_active_task ~= nil and not _active_task.transparent) or next(_active_subprocesses) ~= nil
+end
+
+--- While background work runs, checks memory every second. Below the soft floor it
+--- reclaims caches; below the critical floor it reclaims harder and, if that is not
+--- enough, stops the running idle_bg job so the user's foreground work wins. It stops
+--- by itself as soon as no job or child process is running, so it adds no timers otherwise.
+local function watchMemory()
+    _watcher_running = false
+    if not _enabled or _is_suspended or not backgroundActive() then return end
+    local available_kb = readAvailableKb()
+    if available_kb then
+        local thresholds = Conductor.getThresholds()
+        if available_kb < thresholds.critical_min_free_kb then
+            Conductor.reclaimMemory("critical")
+            available_kb = readAvailableKb()
+            local task = _active_task
+            if available_kb and available_kb < thresholds.critical_min_free_kb
+                and task and not task.transparent and task.priority == "idle_bg" then
+                _stats.slots_preempted_low_mem = _stats.slots_preempted_low_mem + 1
+                logWarn(string.format("stopping %s:%s: only %d KB free while it ran",
+                    tostring(task.plugin), tostring(task.task), available_kb))
+                cancelActiveTask(task, true)
+                if type(task.on_rejected) == "function" then
+                    pcall(task.on_rejected, "low_memory")
+                end
+                schedulePump(math.max(1, _cooldown_s))
+            end
+        elseif available_kb < thresholds.soft_min_free_kb then
+            -- Leave the running job's own caches alone
+            Conductor.reclaimMemory("soft", _active_task and _active_task.plugin)
+        end
+    end
+    ensureWatcher()
+end
+
+ensureWatcher = function()
+    if _watcher_running or not _enabled or not backgroundActive() then return end
+    _watcher_running = true
+    scheduleInternal(WATCH_INTERVAL_S, watchMemory)
+end
+
 --- Requests a managed execution slot from the Conductor.
 ---@param opts table { plugin?: string, task?: string, priority?: string, min_free_kb?: number, lease_s?: number, dedupe_key?: string, subprocess?: boolean, sync?: boolean, run: function(done), cancel?: function(), on_rejected?: function(reason) }
 --- `transparent` is set internally for intercepted timers, which are deferred but never dropped.
@@ -987,7 +1169,12 @@ function Conductor.requestSlot(opts)
     _stats.slots_requested = _stats.slots_requested + 1
 
     if not _enabled then
-        opts.run(function() end)
+        -- Same error handling as the managed path, so a disabled Conductor never
+        -- turns a task error into a crash in the caller
+        local ok, err = xpcall(function() opts.run(function() end) end, debug.traceback)
+        if not ok then
+            logWarn(string.format("task %s:%s failed: %s", tostring(plugin_id), tostring(opts.task or "task"), tostring(err)))
+        end
         return { id = 0, cancel = function() end }
     end
 
@@ -1168,9 +1355,40 @@ function Conductor.saveSessionState(clean)
     if clean then CrashReport.markClean() end
 end
 
---- Records user input; held heavy timers wait until the user pauses.
+--- Records user input; held heavy timers wait until the user pauses. At most every
+--- 5 s it also checks memory, so heavy screens other plugins open get caches freed
+--- for them without the Conductor running any timer of its own.
 function Conductor.noteUserInput()
-    _last_input_ts = nowSeconds()
+    local now = nowSeconds()
+    _last_input_ts = now
+    if not _enabled or (now >= _last_input_mem_check and now - _last_input_mem_check < INPUT_MEM_CHECK_INTERVAL_S) then
+        return
+    end
+    _last_input_mem_check = now
+    _stats.input_memory_checks = _stats.input_memory_checks + 1
+    local available_kb = readAvailableKb()
+    if available_kb and available_kb < Conductor.getThresholds().soft_min_free_kb then
+        Conductor.reclaimMemory("soft")
+    end
+end
+
+--- For tests: where per-process files live (default "/proc").
+function Conductor._setProcRoot(path)
+    _proc_root = path or "/proc"
+end
+
+--- Makes a child process the out-of-memory killer's first choice, so if memory runs
+--- out the kernel stops background work instead of KOReader. Raising a process's own
+--- children needs no privileges and works on Kindle's 3.0 kernels.
+---@param pid number
+---@return boolean
+local function deprioritizeChild(pid)
+    local f = io.open(_proc_root .. "/" .. tostring(pid) .. "/oom_score_adj", "w")
+    if not f then return false end
+    local ok = f:write(tostring(CHILD_OOM_SCORE_ADJ)) ~= nil
+    ok = (f:close() ~= nil) and ok
+    if ok then _stats.children_deprioritized = _stats.children_deprioritized + 1 end
+    return ok
 end
 
 --- Names a timer callback by where it is defined, e.g. "bookshelf.koplugin/main.lua:812".
@@ -1281,10 +1499,11 @@ function Conductor.installHooks()
                 end
                 -- Cheap timers always run now. A heavy one waits only while another
                 -- child process or background job runs, memory is low, or the user is
-                -- interacting; a plugin polling its own child process is never held.
+                -- interacting. A plugin polling its own child process is never held,
+                -- but a timer that starts children still waits for that plugin's own.
                 if not Profiles.isHeavy(key)
                     or Conductor.isPluginInForeground(caller_plugin)
-                    or Conductor.hasActiveSubprocessForPlugin(caller_plugin)
+                    or (Conductor.hasActiveSubprocessForPlugin(caller_plugin) and not Profiles.startsChildren(key))
                     or not shouldHoldHeavy() then
                     _stats.timers_passed_through = _stats.timers_passed_through + 1
                     runMeasured(key, action, extra_args, extra_n)
@@ -1354,7 +1573,16 @@ function Conductor.installHooks()
             local caller_plugin = nil
             if _enabled then
                 caller_plugin = Conductor.identifyCallerPlugin({ deep = true })
-                Conductor.stabilizeBeforeFork(caller_plugin)
+                -- A fork from a callback chain whose stack no longer shows the plugin
+                -- (network reply, nested timer) belongs to the job holding the lane
+                if not caller_plugin and _active_task and not _active_task.transparent then
+                    caller_plugin = _active_task.plugin
+                end
+                -- requestSlot jobs with subprocess = true were already stabilized; for
+                -- other plugins the full GC only runs while they are being managed
+                if _timer_interception then
+                    Conductor.stabilizeBeforeFork(caller_plugin)
+                end
             end
             local pid, fd = orig_runInSubProcess(func, with_pipe, double_fork, ...)
             -- Lets a timer that is running right now be learned as one that forks
@@ -1365,7 +1593,12 @@ function Conductor.installHooks()
                     plugin = caller_plugin or "unknown",
                     started_at = nowSeconds(),
                 }
+                -- API plugins' children always; other plugins' only while they are managed
+                if _timer_interception or (caller_plugin and _registered_plugins[caller_plugin]) then
+                    pcall(deprioritizeChild, pid)
+                end
                 reportState()
+                ensureWatcher()
             end
             return pid, fd
         end
@@ -1432,6 +1665,9 @@ function Conductor._resetForTests()
     _session_started = false
     _previous_session = nil
     _timer_keys = setmetatable({}, { __mode = "k" })
+    _watcher_running = false
+    _last_input_mem_check = -999
+    -- _proc_root is left as set: tests point it away from the real /proc once, up front
     Profiles.reset()
     CrashReport.reset()
     _seq = 0

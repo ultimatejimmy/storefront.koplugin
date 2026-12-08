@@ -485,6 +485,26 @@ function StorefrontSettingsCard.show(Storefront, initial_view, on_close)
                 renderView("notifications")
             end)
 
+            -- Memory Conductor: whether other plugins' heavy background work is coordinated
+            local ConductorSettings = getStorefrontSettings()
+            local manage_others = ConductorSettings:readSetting("conductor_manage_other_plugins") ~= false
+            add_row(content_vg, manage_others and "check-square.svg" or "square.svg", _("Coordinate other plugins"), nil, function()
+                local next_val = not manage_others
+                ConductorSettings:saveSetting("conductor_manage_other_plugins", next_val)
+                ConductorSettings:flush()
+                local ok_c, Conductor = pcall(require, "storefront_conductor")
+                if ok_c and Conductor and Conductor.setManageOtherPlugins then
+                    Conductor.setManageOtherPlugins(next_val)
+                end
+                InfoMessage:new{
+                    text = next_val
+                        and _("Heavy background work from other plugins will wait while memory is low or another job is running.")
+                        or _("Other plugins will run without coordination. Storefront's own memory protection stays on."),
+                    timeout = 4,
+                }:show()
+                renderView("root")
+            end)
+
             -- Category 4: Blueprints
             local bp_widget = TextWidget:new{
                 text = "›",

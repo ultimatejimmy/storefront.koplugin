@@ -142,11 +142,23 @@ storefront_patch_mgr:init(Storefront)
 
 Storefront.instance = Storefront
 
+--- Applies the "Coordinate other plugins" setting (on unless turned off).
+local function applyConductorSettings(Conductor)
+    if not (Conductor and Conductor.setManageOtherPlugins) then return end
+    local ok_s, Settings = pcall(require, "storefront_settings")
+    local manage = true
+    if ok_s and Settings and Settings.readSetting then
+        manage = Settings:readSetting("conductor_manage_other_plugins") ~= false
+    end
+    Conductor.setManageOtherPlugins(manage)
+end
+
 -- Install Memory Conductor hooks at module-load time so plugins alphabetically
 -- earlier than Storefront (backup, beeline, nimbus, sink) are also protected during :init().
 pcall(function()
     local ok_cond, Conductor = pcall(require, "storefront_conductor")
     if ok_cond and Conductor and Conductor.installHooks then
+        applyConductorSettings(Conductor)
         Conductor.installHooks()
     end
 end)
@@ -11577,6 +11589,7 @@ function Storefront:registerWithConductor()
     pcall(function()
         local ok_cond, Conductor = pcall(require, "storefront_conductor")
         if ok_cond and Conductor then
+            applyConductorSettings(Conductor)
             Conductor.installHooks()
             if Conductor.takePreviousSessionReport then
                 local report = Conductor.takePreviousSessionReport()

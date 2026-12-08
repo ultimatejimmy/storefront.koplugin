@@ -673,6 +673,10 @@ msgstr "Verbinden…"
 msgid "Continue"
 msgstr "Doorgaan"
 
+# en-hash: 4e75a560aa3287c9c328b480f1cfe4fe
+msgid "Coordinate other plugins"
+msgstr "Andere plug-ins coördineren"
+
 # en-hash: be355b8923591f9c64120839ed0fa3f2
 msgid "Copied to '%s'."
 msgstr "Gekopieerd naar '%s'."
@@ -1288,6 +1292,10 @@ msgstr "Ga naar pagina"
 # en-hash: 1f651ab3d2499f9ec45d86440334683e
 msgid "HTTP error"
 msgstr "HTTP-fout"
+
+# en-hash: 53224ada83ff8be64e8e7da0a9600b0d
+msgid "Heavy background work from other plugins will wait while memory is low or another job is running."
+msgstr "Zwaar achtergrondwerk van andere plug-ins wacht zolang het geheugen bijna vol is of er een andere taak loopt."
 
 # en-hash: 769cb50c95fd3a43c659aa73aba99e5b
 msgid "Hourly"
@@ -1980,6 +1988,10 @@ msgstr "Opties ▾"
 # en-hash: 3edf8ca26a1ec14dd6e91dd277ae1de6
 msgid "Origin"
 msgstr "Herkomst"
+
+# en-hash: 36d07eb4d3053fc632d0c064055d2f9d
+msgid "Other plugins will run without coordination. Storefront's own memory protection stays on."
+msgstr "Andere plug-ins draaien zonder coördinatie. De eigen geheugenbescherming van Storefront blijft aan."
 
 # en-hash: b6f4a2ec6356bbd56d49f2096bf9d3d3
 msgid "Owner"

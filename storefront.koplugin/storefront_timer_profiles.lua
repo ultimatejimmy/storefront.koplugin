@@ -25,6 +25,15 @@ local _count = 0
 local _tick = 0
 local _dirty = false
 
+-- Learned memory cost of requestSlot jobs, keyed "plugin:task": the biggest drop in
+-- available memory seen while the job ran. Decays slowly, so one unusually big run
+-- fades instead of blocking the job forever.
+local JOB_COST_DECAY = 0.85
+local MAX_JOBS = 100
+local _jobs = {}
+local _job_count = 0
+Profiles.MAX_JOBS = MAX_JOBS
+
 local function classify(e)
     e.heavy = e.forked or e.dur >= HEAVY_DURATION_S or e.heap >= HEAVY_HEAP_KB
 end
@@ -90,6 +99,14 @@ function Profiles.isHeavy(key)
     return e ~= nil and e.heavy == true
 end
 
+--- Whether a timer has recently started a child process (cheap, no copy).
+---@param key string|nil
+---@return boolean
+function Profiles.startsChildren(key)
+    local e = key and _entries[key]
+    return e ~= nil and e.forked == true
+end
+
 ---@param key string
 ---@return table|nil a copy of the profile
 function Profiles.get(key)
@@ -107,8 +124,44 @@ function Profiles.count()
     return _count, heavy
 end
 
---- Saves the heavy timers, so the next session knows them before their first run.
---- Writes only when the set of heavy timers changed.
+--- Records the peak memory a requestSlot job used in one run.
+---@param key string "plugin:task"
+---@param peak_kb number
+function Profiles.recordJobCost(key, peak_kb)
+    if type(key) ~= "string" then return end
+    peak_kb = math.max(0, math.floor(tonumber(peak_kb) or 0))
+    _tick = _tick + 1
+    local e = _jobs[key]
+    if not e then
+        if _job_count >= MAX_JOBS then
+            local oldest_key, oldest_seen
+            for k, j in pairs(_jobs) do
+                if not oldest_seen or j.seen < oldest_seen then oldest_key, oldest_seen = k, j.seen end
+            end
+            if oldest_key then _jobs[oldest_key] = nil; _job_count = _job_count - 1 end
+        end
+        e = { cost = peak_kb, n = 0 }
+        _jobs[key] = e
+        _job_count = _job_count + 1
+        _dirty = true
+    else
+        local previous = e.cost
+        e.cost = math.max(peak_kb, math.floor(e.cost * JOB_COST_DECAY))
+        if math.abs(e.cost - previous) > previous * 0.1 then _dirty = true end
+    end
+    e.n = e.n + 1
+    e.seen = _tick
+end
+
+---@param key string "plugin:task"
+---@return number|nil learned peak memory in KB
+function Profiles.jobCost(key)
+    local e = key and _jobs[key]
+    return e and e.cost or nil
+end
+
+--- Saves heavy timers and job costs, so the next session knows them before their first run.
+--- Writes only when something worth keeping changed.
 ---@param path string
 ---@return boolean saved
 function Profiles.save(path)
@@ -120,7 +173,11 @@ function Profiles.save(path)
             out[key] = { dur = e.dur, heap = e.heap, forked = e.forked }
         end
     end
-    local ok_enc, encoded = pcall(json.encode, { version = 1, timers = out })
+    local jobs = {}
+    for key, e in pairs(_jobs) do
+        jobs[key] = e.cost
+    end
+    local ok_enc, encoded = pcall(json.encode, { version = 1, timers = out, jobs = jobs })
     if not ok_enc then return false end
     local ok = require("storefront_utils").writeFileAtomic(path, encoded)
     if ok then _dirty = false end
@@ -137,6 +194,15 @@ function Profiles.load(path)
     f:close()
     local ok, data = pcall(require("json").decode, content or "")
     if not ok or type(data) ~= "table" or type(data.timers) ~= "table" then return 0 end
+    if type(data.jobs) == "table" then
+        for key, cost in pairs(data.jobs) do
+            if type(key) == "string" and tonumber(cost) and not _jobs[key] and _job_count < MAX_JOBS then
+                _tick = _tick + 1
+                _jobs[key] = { cost = math.floor(tonumber(cost)), n = 0, seen = _tick }
+                _job_count = _job_count + 1
+            end
+        end
+    end
     local loaded = 0
     for key, saved in pairs(data.timers) do
         if type(key) == "string" and type(saved) == "table" and not _entries[key] and _count < MAX_ENTRIES then
@@ -159,6 +225,8 @@ function Profiles.reset()
     _count = 0
     _tick = 0
     _dirty = false
+    _jobs = {}
+    _job_count = 0
 end
 
 return Profiles
