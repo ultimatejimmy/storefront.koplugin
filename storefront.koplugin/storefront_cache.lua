@@ -37,19 +37,10 @@ local function writeJsonFile(filepath, data)
         logger.err("Storefront: failed to serialize cache", serialized)
         return false
     end
-    local temp_path = filepath .. ".tmp"
-    local file, err = io.open(temp_path, "w")
-    if not file then
-        logger.err("Storefront: failed to open temp cache file for writing", err)
-        return false
-    end
-    file:write(serialized)
-    file:close()
-    
-    local ok_rename, rename_err = os.rename(temp_path, filepath)
-    if not ok_rename then
-        logger.err("Storefront: failed to rename cache file", rename_err)
-        os.remove(temp_path)
+    -- On a full disk the old file stays in place instead of being replaced by a truncated one
+    local ok_write, write_err = require("storefront_utils").writeFileAtomic(filepath, serialized)
+    if not ok_write then
+        logger.err("Storefront: failed to write cache file", filepath, write_err)
         return false
     end
     return true

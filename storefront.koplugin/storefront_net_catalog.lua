@@ -25,6 +25,15 @@ end
 
 local CatalogClient = {}
 
+-- Cache files are written with full error checks, so a full disk leaves a missing
+-- file (and the previous cache) rather than a truncated one that fails to decode.
+local function writeChecked(path, content, mode)
+    return require("storefront_utils").writeFileChecked(path, content, mode)
+end
+local function writeAtomic(path, content, mode)
+    return require("storefront_utils").writeFileAtomic(path, content, mode)
+end
+
 local DEFAULT_CATALOG_URL = "https://ultimatejimmy.github.io/storefront.koplugin/catalog.json"
 local USER_AGENT = "Mozilla/5.0 (compatible; KOReader-Storefront/1.0)"
 
@@ -1216,11 +1225,9 @@ function CatalogClient.processCatalogDataToStaging(catalog_data, staging_plugins
     plugin_list = nil
     plugin_data = nil
     if not ok_p then return false, "plugin json encode failed" end
-    local fp, err_p = io.open(staging_plugins_file, "w")
-    if not fp then return false, "failed to write staging plugins" end
-    fp:write(ser_p)
-    fp:close()
+    local ok_wp, err_wp = writeChecked(staging_plugins_file, ser_p)
     ser_p = nil
+    if not ok_wp then return false, "failed to write staging plugins: " .. tostring(err_wp) end
     collectgarbage("collect")
 
     -- 2. Patches Stage: process and write second, then release
@@ -1310,11 +1317,9 @@ function CatalogClient.processCatalogDataToStaging(catalog_data, staging_plugins
     patch_list = nil
     patch_data = nil
     if not ok_pt then return false, "patch json encode failed" end
-    local fpt, err_pt = io.open(staging_patches_file, "w")
-    if not fpt then return false, "failed to write staging patches" end
-    fpt:write(ser_pt)
-    fpt:close()
+    local ok_wpt, err_wpt = writeChecked(staging_patches_file, ser_pt)
     ser_pt = nil
+    if not ok_wpt then return false, "failed to write staging patches: " .. tostring(err_wpt) end
     collectgarbage("collect")
 
     -- 3. Fonts Stage: process and write third, then release
@@ -1407,11 +1412,9 @@ function CatalogClient.processFontsDataToStaging(fonts, staging_fonts_file, fetc
     font_list = nil
     font_data = nil
     if not ok_f then return false, "font json encode failed" end
-    local ff, err_f = io.open(staging_fonts_file, "w")
-    if not ff then return false, "failed to write staging fonts" end
-    ff:write(ser_f)
-    ff:close()
+    local ok_wf, err_wf = writeChecked(staging_fonts_file, ser_f)
     ser_f = nil
+    if not ok_wf then return false, "failed to write staging fonts: " .. tostring(err_wf) end
     collectgarbage("collect")
     return true, nil
 end
@@ -1562,10 +1565,8 @@ function CatalogClient.fetchAndUpdateCacheAsync(url_to_fetch, callback, is_backg
         if ok_ss and ss_data_or_err ~= "not_modified" and type(ss_data_or_err) == "table" and #ss_data_or_err > 0 then
             local ser_ss_ok, ser_ss = pcall(json.encode, ss_data_or_err)
             if ser_ss_ok and ser_ss then
-                local sf = io.open(final_screensavers_file, "w")
-                if sf then
-                    sf:write(ser_ss)
-                    sf:close()
+                local ok_wss, err_wss = writeAtomic(final_screensavers_file, ser_ss)
+                if ok_wss then
                     updated = true
                     CatalogClient.setLastFetchedScreensavers(os.time())
                     pcall(function()
@@ -1574,6 +1575,8 @@ function CatalogClient.fetchAndUpdateCacheAsync(url_to_fetch, callback, is_backg
                             StorefrontScreensavers.invalidateMemCache()
                         end
                     end)
+                else
+                    logger.warn("Storefront: failed to write screensavers catalog:", err_wss)
                 end
             end
         end
@@ -1680,10 +1683,7 @@ function CatalogClient.fetchAndUpdateCacheAsync(url_to_fetch, callback, is_backg
                 if bundled_path then
                     local bf = io.open(bundled_path, "rb")
                     if bf then
-                        local df = io.open(staging_raw_catalog, "wb")
-                        if df then
-                            df:write(bf:read("*all"))
-                            df:close()
+                        if writeChecked(staging_raw_catalog, bf:read("*all"), "wb") then
                             ok_dl = true
                             dl_status_or_err = "updated"
                             used_bundled = true
@@ -1933,15 +1933,22 @@ function CatalogClient.fetchAndUpdateCacheAsync(url_to_fetch, callback, is_backg
                 if not sf then return false end
                 local df, d_err = io.open(dest, "wb")
                 if not df then sf:close(); return false end
-                
-                while true do
+
+                local copy_ok = true
+                while copy_ok do
                     local chunk = sf:read(16384)
                     if not chunk then break end
-                    df:write(chunk)
+                    copy_ok = df:write(chunk) ~= nil
                 end
-                
+                copy_ok = copy_ok and df:flush() ~= nil
                 sf:close()
-                df:close()
+                copy_ok = (df:close() ~= nil) and copy_ok
+                if not copy_ok then
+                    -- Never leave a truncated cache file behind; the next read reseeds instead
+                    os.remove(dest)
+                    logger.warn("Storefront: failed to copy staged cache file into place:", dest)
+                    return false
+                end
                 os.remove(src)
                 return true
             end
@@ -2245,10 +2252,10 @@ function CatalogClient.fetchAndUpdateCache(url_to_fetch)
         local final_screensavers_file = DataStorage:getDataDir() .. "/cache/storefront_screensavers_catalog.json"
         local ser_ss_ok, ser_ss = pcall(json.encode, ss_data)
         if ser_ss_ok and ser_ss then
-            local sf = io.open(final_screensavers_file, "w")
-            if sf then
-                sf:write(ser_ss)
-                sf:close()
+            local ok_wss, err_wss = writeAtomic(final_screensavers_file, ser_ss)
+            if not ok_wss then
+                logger.warn("Storefront: failed to write screensavers catalog:", err_wss)
+            else
                 updated = true
                 CatalogClient.setLastFetchedScreensavers(os.time())
                 pcall(function()
@@ -2274,10 +2281,10 @@ function CatalogClient.fetchAndUpdateCache(url_to_fetch)
         local final_col_file = DataStorage:getDataDir() .. "/cache/storefront_collections_catalog.json"
         local ser_col_ok, ser_col = pcall(json.encode, col_data)
         if ser_col_ok and ser_col then
-            local cf = io.open(final_col_file, "w")
-            if cf then
-                cf:write(ser_col)
-                cf:close()
+            local ok_wcol, err_wcol = writeAtomic(final_col_file, ser_col)
+            if not ok_wcol then
+                logger.warn("Storefront: failed to write collections catalog:", err_wcol)
+            else
                 updated = true
                 CatalogClient.setLastFetchedCollections(os.time())
                 pcall(function()

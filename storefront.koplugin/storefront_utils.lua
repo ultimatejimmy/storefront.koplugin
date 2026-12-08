@@ -804,6 +804,46 @@ function storefront_utils.isLowMemoryDevice(meminfo_path)
     return false
 end
 
+--- Writes content to path. Write errors (such as a full disk) usually only show up
+--- at flush or close, so all three are checked; on failure the partial file is removed.
+---@param path string
+---@param content string
+---@param mode string|nil io.open mode, "w" by default
+---@return boolean ok
+---@return string|nil err
+function storefront_utils.writeFileChecked(path, content, mode)
+    local f, open_err = io.open(path, mode or "w")
+    if not f then return false, tostring(open_err) end
+    local ok_write, write_err = f:write(content)
+    local ok_flush, flush_err = f:flush()
+    local ok_close, close_err = f:close()
+    if not (ok_write and ok_flush and ok_close) then
+        os.remove(path)
+        return false, tostring(write_err or flush_err or close_err or "write failed")
+    end
+    return true
+end
+
+--- Replaces path with content only once the new content is fully on disk, so a failed
+--- write leaves the previous file untouched.
+---@param path string
+---@param content string
+---@param mode string|nil
+---@return boolean ok
+---@return string|nil err
+function storefront_utils.writeFileAtomic(path, content, mode)
+    -- ".writing" stays clear of the ".tmp" staging files the catalog subprocess fills
+    local temp_path = path .. ".writing"
+    local ok, err = storefront_utils.writeFileChecked(temp_path, content, mode)
+    if not ok then return false, err end
+    local ok_rename, rename_err = os.rename(temp_path, path)
+    if not ok_rename then
+        os.remove(temp_path)
+        return false, tostring(rename_err)
+    end
+    return true
+end
+
 function storefront_utils.isLowMemory(threshold_kb, meminfo_path)
     local is_low_dev = storefront_utils.isLowMemoryDevice(meminfo_path)
     if not threshold_kb then

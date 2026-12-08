@@ -221,6 +221,13 @@ function Run-Workflow {
         Write-Host "Memory Conductor Tests FAILED." -ForegroundColor Red
         return $false
     }
+    Write-Host "Running Disk-Full Write Safety unit tests..."
+    $DiskFullTestCmd = "cd $AppDir && LUA_PATH='{0}/?.lua;./?.lua;./?/init.lua;frontend/?.lua;frontend/?/init.lua;libs/?.lua;common/?.lua;common/?/init.lua;;' ./luajit {0}/tests/storefront_disk_full_test.lua" -f $WSLDest
+    wsl bash -c `"$DiskFullTestCmd`"
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "Disk-Full Write Safety Tests FAILED." -ForegroundColor Red
+        return $false
+    }
     Write-Host "Running Translation Audit..."
     $AuditScript = if (Test-Path "./tools/audit_translations.py") { "./tools/audit_translations.py" } else { "./audit_translations.py" }
     wsl python3 $AuditScript
