@@ -11535,12 +11535,55 @@ end
 
 
 
+--- Tells the user, once, what was running when KOReader last closed unexpectedly.
+---@param report table { level, avail_kb, jobs, children }
+local function showPreviousSessionNotice(report)
+    local lines = {}
+    if report.level ~= "ok" and tonumber(report.avail_kb) then
+        lines[1] = string.format(_("KOReader closed unexpectedly last time, while memory was low (%d MB free)."),
+            math.floor(report.avail_kb / 1024))
+    else
+        lines[1] = _("KOReader closed unexpectedly last time.")
+    end
+    local running, seen = {}, {}
+    local function add(name)
+        if name and not seen[name] then
+            seen[name] = true
+            running[#running + 1] = name
+        end
+    end
+    for __, job in ipairs(report.jobs or {}) do
+        local plugin, task = tostring(job):match("^([^:]+):(.+)$")
+        add(plugin and string.format("%s (%s)", plugin, (task:gsub("_", " "))) or tostring(job))
+    end
+    for __, plugin in ipairs(report.children or {}) do
+        plugin = tostring(plugin)
+        -- Skip a plugin already listed with its job
+        local prefix = plugin .. " ("
+        local listed = seen[plugin] or false
+        for name in pairs(seen) do
+            if name:sub(1, #prefix) == prefix then listed = true end
+        end
+        if not listed then add(plugin) end
+    end
+    if #running > 0 then
+        lines[#lines + 1] = string.format(_("Running at the time: %s"), table.concat(running, ", "))
+    end
+    UIManager:show(InfoMessage:new{ text = table.concat(lines, "\n\n") })
+end
+
 --- Installs the Memory Conductor hooks and registers Storefront's reclaim profile.
 function Storefront:registerWithConductor()
     pcall(function()
         local ok_cond, Conductor = pcall(require, "storefront_conductor")
         if ok_cond and Conductor then
             Conductor.installHooks()
+            if Conductor.takePreviousSessionReport then
+                local report = Conductor.takePreviousSessionReport()
+                if report then
+                    UIManager:nextTick(function() pcall(showPreviousSessionNotice, report) end)
+                end
+            end
             Conductor.registerPlugin({
                 plugin = "storefront",
                 is_foreground = function()

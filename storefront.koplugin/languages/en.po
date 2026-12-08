@@ -1100,6 +1100,12 @@ msgstr "Items per page"
 msgid "Items per page: %d"
 msgstr "Items per page: %d"
 
+msgid "KOReader closed unexpectedly last time, while memory was low (%d MB free)."
+msgstr "KOReader closed unexpectedly last time, while memory was low (%d MB free)."
+
+msgid "KOReader closed unexpectedly last time."
+msgstr "KOReader closed unexpectedly last time."
+
 msgid "Last Updated (Newest)"
 msgstr "Last Updated (Newest)"
 
@@ -1783,6 +1789,9 @@ msgstr "Restart now"
 
 msgid "Restore: %s"
 msgstr "Restore: %s"
+
+msgid "Running at the time: %s"
+msgstr "Running at the time: %s"
 
 msgid "Sample Text"
 msgstr "Sample Text"

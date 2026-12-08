@@ -7,9 +7,16 @@
 ---   3. Stabilizing LuaJIT heap before fork() to minimize Copy-On-Write RAM spikes.
 ---   4. Broadcasting Event("MemoryReclaim", level) and fanning out onMemoryReclaim
 ---      across active containers when available RAM drops below safe thresholds.
+---   5. Learning which plugin timers are heavy (start a child process, or are slow or
+---      memory-hungry) and holding only those while another child process runs, memory
+---      is low, or the user is interacting. Cheap timers always run on time.
+---   6. Keeping a small session-state file so the next start can report what was
+---      running if KOReader was killed.
 
 local logger = require("logger")
 local CORE_KOREADER_PLUGINS = require("storefront_core_plugins")
+local Profiles = require("storefront_timer_profiles")
+local CrashReport = require("storefront_crash_report")
 
 local ok_log, StorefrontLogger = pcall(require, "storefront_logger")
 if not ok_log then StorefrontLogger = nil end
@@ -42,6 +49,11 @@ local RECLAIM_CRITICAL_COOLDOWN_S = 10.0
 local PRUNE_INTERVAL_S            = 0.25
 local MAX_TRANSPARENT_DEFERRALS   = 3
 local DEFERRAL_BACKOFF_S          = 0.5
+local MEMORY_CHECK_TTL_S          = 1.0
+local MAX_HEAVY_HOLD_S            = 30
+local USER_ACTIVE_WINDOW_S        = 2.0
+local PROFILES_FILE               = "storefront_timer_profiles.json"
+local SESSION_STATE_FILE          = "storefront_session_state.json"
 
 local KNOWN_PREFIXES = {
     "storefront",
@@ -53,6 +65,7 @@ local KNOWN_PREFIXES = {
 }
 
 local _enabled = true
+local _timer_interception = true
 local _is_suspended = false
 local _is_conductor_internal = false
 local _meminfo_path_override = nil
@@ -65,6 +78,15 @@ local _last_soft_reclaim_ts = -999
 local _last_critical_reclaim_ts = -999
 local _last_prune_ts = -999
 local _thresholds_cache = {}
+local _tight_checked_at = nil
+local _tight_cached = false
+local _last_input_ts = -999
+local _fork_counter = 0
+local _mem_level = "ok"
+local _last_avail_kb = nil
+local _session_started = false
+local _previous_session = nil
+local _timer_keys = setmetatable({}, { __mode = "k" })
 
 local _seq = 0
 local _queue = {}
@@ -85,6 +107,10 @@ local function newStats()
         slots_deduplicated = 0,
         slots_rejected_low_mem = 0,
         slots_deferred_low_mem = 0,
+        timers_passed_through = 0,
+        timers_measured = 0,
+        timers_held_heavy = 0,
+        timers_hold_expired = 0,
         slots_rejected_suspended = 0,
         slots_preempted = 0,
         lease_expirations = 0,
@@ -95,6 +121,9 @@ local function newStats()
 end
 
 local _stats = newStats()
+
+-- Sends the current state to the crash report; defined once the queue state exists.
+local reportState
 
 --- Returns monotonic seconds (immune to wall-clock NTP jumps on Wi-Fi reconnect).
 ---@return number
@@ -183,11 +212,24 @@ function Conductor.isEnabled()
     return _enabled
 end
 
+--- Turns interception of other plugins' timers on or off. The requestSlot queue,
+--- fork tracking, cache reclaim and the session report keep working either way.
+---@param enabled boolean
+function Conductor.setTimerInterception(enabled)
+    _timer_interception = (enabled ~= false)
+end
+
+---@return boolean
+function Conductor.isTimerInterceptionEnabled()
+    return _timer_interception
+end
+
 --- Overrides the /proc/meminfo path (primarily for unit tests).
 ---@param path string|nil
 function Conductor.setMeminfoPath(path)
     _meminfo_path_override = path
     _thresholds_cache = {}
+    _tight_checked_at = nil
 end
 
 --- Overrides the monotonic clock function (primarily for unit tests).
@@ -215,6 +257,7 @@ function Conductor.getStats()
     for k, v in pairs(_stats) do
         copy[k] = v
     end
+    copy.timers_learned, copy.timers_heavy = Profiles.count()
     return copy
 end
 
@@ -258,10 +301,36 @@ local function readAvailableKb()
     local utils = getUtils()
     if not utils or not utils.getMemoryInfo then return nil end
     local ok, res = pcall(utils.getMemoryInfo, _meminfo_path_override)
-    if ok and res then
-        return res.available_kb
+    if not (ok and res) then return nil end
+    local available_kb = res.available_kb
+    _last_avail_kb = available_kb
+    -- Track the memory level for the crash report; it only writes when the level changes
+    local thresholds = Conductor.getThresholds()
+    local level = "ok"
+    if available_kb and available_kb < thresholds.critical_min_free_kb then
+        level = "critical"
+    elseif available_kb and available_kb < thresholds.soft_min_free_kb then
+        level = "soft"
     end
-    return nil
+    if level ~= _mem_level then
+        _mem_level = level
+        if reportState then reportState() end
+    end
+    return available_kb
+end
+
+--- Returns whether available RAM is below the soft threshold. Cached for a second,
+--- because every intercepted timer asks when it fires.
+---@return boolean
+local function isMemoryTight()
+    local now = nowSeconds()
+    if _tight_checked_at and now >= _tight_checked_at and (now - _tight_checked_at) < MEMORY_CHECK_TTL_S then
+        return _tight_cached
+    end
+    local available_kb = readAvailableKb()
+    _tight_cached = available_kb ~= nil and available_kb < Conductor.getThresholds().soft_min_free_kb
+    _tight_checked_at = now
+    return _tight_cached
 end
 
 --- Probes and prunes finished or hard-expired subprocesses without prematurely
@@ -273,6 +342,7 @@ local function pruneStaleSubprocesses()
     local now = nowSeconds()
     if now >= _last_prune_ts and (now - _last_prune_ts) < PRUNE_INTERVAL_S then return end
     _last_prune_ts = now
+    local pruned = false
     for pid, info in pairs(_active_subprocesses) do
         if info and info.started_at then
             local age = now - info.started_at
@@ -280,14 +350,17 @@ local function pruneStaleSubprocesses()
                 logWarn(string.format("subprocess pid=%s (%s) exceeded %ds hard ceiling, releasing lock",
                     tostring(pid), tostring(info.plugin), HARD_SUBPROCESS_CEILING_S))
                 _active_subprocesses[pid] = nil
+                pruned = true
             elseif age >= SUBPROCESS_PROBE_AFTER_S and type(_orig_isSubProcessDone) == "function" then
                 local ok_p, done = pcall(_orig_isSubProcessDone, pid, false)
                 if ok_p and done == true then
                     _active_subprocesses[pid] = nil
+                    pruned = true
                 end
             end
         end
     end
+    if pruned and reportState then reportState() end
 end
 
 --- Counts currently active tracked subprocesses.
@@ -675,6 +748,20 @@ local function deferTask(task)
     sortQueue()
 end
 
+reportState = function()
+    -- Held timers finish within the same tick, so only real background jobs are listed
+    local jobs = {}
+    if _active_task and not _active_task.transparent then
+        jobs[1] = tostring(_active_task.plugin) .. ":" .. tostring(_active_task.task)
+    end
+    local children = {}
+    for _, info in pairs(_active_subprocesses) do
+        children[#children + 1] = tostring(info.plugin)
+    end
+    table.sort(children)
+    CrashReport.update({ jobs = jobs, children = children, level = _mem_level, avail_kb = _last_avail_kb })
+end
+
 local function executeTask(task)
     if task.cancelled then
         schedulePump(0)
@@ -760,6 +847,7 @@ local function executeTask(task)
 
     _active_task = task
     task.started_at = nowSeconds()
+    if not task.transparent then reportState() end
 
     local function done()
         if task.finished then return end
@@ -768,6 +856,12 @@ local function executeTask(task)
             _active_task = nil
         end
         _stats.slots_completed = _stats.slots_completed + 1
+        if not task.transparent then reportState() end
+        if task.transparent then
+            -- A held timer neither starts a cooldown nor pays for a GC step
+            schedulePump(0.05)
+            return
+        end
         _last_bg_finish_ts = nowSeconds()
         collectgarbage("step", 100)
         schedulePump(math.max(0.05, _cooldown_s))
@@ -833,7 +927,17 @@ pumpQueue = function()
     end
 
     local next_task = _queue[index]
-    if next_task.priority == "idle_bg" and _cooldown_s > 0 and _last_bg_finish_ts > 0 then
+    -- A held heavy timer also waits for the user to pause, so page turns stay smooth
+    if next_task.heavy and not next_task.cancelled then
+        local since_input = now - _last_input_ts
+        if since_input >= 0 and since_input < USER_ACTIVE_WINDOW_S then
+            schedulePump(USER_ACTIVE_WINDOW_S - since_input)
+            return
+        end
+    end
+    -- Held timers are usually trivial, so they skip the cooldown between background jobs
+    if next_task.priority == "idle_bg" and not next_task.transparent
+        and _cooldown_s > 0 and _last_bg_finish_ts > 0 then
         local elapsed = now - _last_bg_finish_ts
         if elapsed < _cooldown_s then
             schedulePump(_cooldown_s - elapsed)
@@ -932,11 +1036,32 @@ function Conductor.requestSlot(opts)
         on_rejected = opts.on_rejected,
         orig_action = opts._orig_action,
         transparent = (opts.transparent == true),
+        heavy = (opts._heavy == true),
         cancelled = false,
         finished = false,
     }
 
     local handle = makeHandle(task)
+
+    -- A held timer never waits longer than its deadline: past it, run it where it is
+    local deadline_s = tonumber(opts._deadline_s)
+    if deadline_s and deadline_s > 0 then
+        scheduleInternal(deadline_s, function()
+            if task.cancelled or task.finished then return end
+            for i = #_queue, 1, -1 do
+                if _queue[i] == task then
+                    table.remove(_queue, i)
+                    task.finished = true
+                    _stats.timers_hold_expired = _stats.timers_hold_expired + 1
+                    local ok, err = xpcall(function() task.run(function() end) end, debug.traceback)
+                    if not ok then
+                        logWarn(string.format("held timer %s failed: %s", tostring(task.plugin), tostring(err)))
+                    end
+                    return
+                end
+            end
+        end)
+    end
 
     if priority == "foreground" then
         local available_kb = readAvailableKb()
@@ -979,6 +1104,7 @@ function Conductor.onSuspend()
         end
     end
     Conductor.reclaimMemory("soft")
+    Conductor.saveSessionState(true)
 
     local total_interventions = _stats.slots_requested + _stats.reclaims_soft + _stats.reclaims_critical + _stats.subprocesses_tracked
     if total_interventions > 0 then
@@ -993,9 +1119,99 @@ end
 --- Notifies the Conductor that the device has resumed from suspend.
 function Conductor.onResume()
     _is_suspended = false
+    CrashReport.markRunning()
     if #_queue > 0 then
         schedulePump(1.0)
     end
+end
+
+local function settingsPath(name)
+    local ok, DataStorage = pcall(require, "datastorage")
+    if not (ok and DataStorage and DataStorage.getSettingsDir) then return nil end
+    local ok_dir, dir = pcall(DataStorage.getSettingsDir, DataStorage)
+    if not (ok_dir and type(dir) == "string") then return nil end
+    return dir .. "/" .. name
+end
+
+--- Starts this KOReader session once: loads learned heavy timers and reads what the
+--- previous session left behind. Later calls return the same report.
+---@return table|nil previous session report when it ended abnormally with work running or low memory
+function Conductor.startSession()
+    if _session_started then return _previous_session end
+    _session_started = true
+    Profiles.load(settingsPath(PROFILES_FILE))
+    local previous = CrashReport.start(settingsPath(SESSION_STATE_FILE), {
+        clock = nowSeconds,
+        schedule = scheduleInternal,
+    })
+    if CrashReport.isNoteworthy(previous) then
+        _previous_session = previous
+        logWarn(string.format("previous session ended unexpectedly (memory %s, %s KB free, jobs: %s, child processes: %s)",
+            tostring(previous.level), tostring(previous.avail_kb),
+            table.concat(previous.jobs, ", "), table.concat(previous.children, ", ")))
+    end
+    return _previous_session
+end
+
+--- Returns the previous session's report once, for showing a notice; nil afterwards.
+---@return table|nil
+function Conductor.takePreviousSessionReport()
+    local report = _previous_session
+    _previous_session = nil
+    return report
+end
+
+--- Saves learned heavy timers and marks the session clean (on suspend and exit).
+---@param clean boolean
+function Conductor.saveSessionState(clean)
+    pcall(Profiles.save, settingsPath(PROFILES_FILE))
+    if clean then CrashReport.markClean() end
+end
+
+--- Records user input; held heavy timers wait until the user pauses.
+function Conductor.noteUserInput()
+    _last_input_ts = nowSeconds()
+end
+
+--- Names a timer callback by where it is defined, e.g. "bookshelf.koplugin/main.lua:812".
+---@param action function
+---@return string|nil
+function Conductor.timerKey(action)
+    if type(action) ~= "function" then return nil end
+    local cached = _timer_keys[action]
+    if cached ~= nil then return cached or nil end
+    local info = debug.getinfo(action, "S")
+    local key = false
+    if info and info.what ~= "C" and type(info.source) == "string" then
+        local src = info.source:gsub("^@", "")
+        src = src:match("([^/\\]+%.koplugin[/\\].+)$") or src:match("([^/\\]+)$") or src
+        key = src .. ":" .. tostring(info.linedefined)
+    end
+    _timer_keys[action] = key
+    return key or nil
+end
+
+--- Runs a timer callback and records how heavy it was. Errors still reach the caller.
+local function runMeasured(key, action, args, n)
+    if not key then
+        return action(unpack(args, 1, n))
+    end
+    local forks_before = _fork_counter
+    local t0 = nowSeconds()
+    local heap0 = collectgarbage("count")
+    local ok, err = xpcall(function() action(unpack(args, 1, n)) end, debug.traceback)
+    Profiles.record(key, nowSeconds() - t0, collectgarbage("count") - heap0, _fork_counter > forks_before)
+    _stats.timers_measured = _stats.timers_measured + 1
+    if not ok then error(err, 0) end
+end
+
+--- Whether a heavy timer should wait: another child process is running, memory is low,
+--- or the user is in the middle of interacting.
+local function shouldHoldHeavy()
+    if Conductor.getActiveSubprocessCount() > 0 or _active_task ~= nil then return true end
+    if isMemoryTight() then return true end
+    local since_input = nowSeconds() - _last_input_ts
+    return since_input >= 0 and since_input < USER_ACTIVE_WINDOW_S
 end
 
 --- Installs transparent runtime wrappers on UIManager and ffi/util.
@@ -1005,29 +1221,45 @@ function Conductor.installHooks()
     local UIManager = getUIManager()
     if UIManager and type(UIManager.scheduleIn) == "function" and not UIManager._sf_conductor_hooked then
         UIManager._sf_conductor_hooked = true
+        Conductor.startSession()
+
+        -- Know when the user is interacting, the same way KOReader's AutoSuspend does
+        if type(UIManager.event_hook) == "table" and type(UIManager.event_hook.registerWidget) == "function" then
+            pcall(UIManager.event_hook.registerWidget, UIManager.event_hook, "InputEvent", {
+                onInputEvent = function() Conductor.noteUserInput() end,
+            })
+        end
+
+        -- A normal exit or restart marks the session clean and saves learned timers
+        if type(UIManager.quit) == "function" then
+            local orig_quit = UIManager.quit
+            UIManager.quit = function(self_ui, ...)
+                pcall(Conductor.saveSessionState, true)
+                return orig_quit(self_ui, ...)
+            end
+        end
         local orig_scheduleIn = UIManager.scheduleIn
         local orig_unschedule = UIManager.unschedule
         _orig_scheduleIn = orig_scheduleIn
 
         UIManager.scheduleIn = function(self_ui, delay, action, ...)
-            if not _enabled or _is_conductor_internal or type(action) ~= "function" then
+            if not _enabled or not _timer_interception or _is_conductor_internal or type(action) ~= "function" then
                 return orig_scheduleIn(self_ui, delay, action, ...)
             end
 
             -- Pass through micro-timers, timers from KOReader itself or its bundled
-            -- plugins (sleep, page turns, sync), foreground plugins, and polling
-            -- timers from a plugin that owns an active subprocess.
+            -- plugins (sleep, page turns, sync) and timers from foreground plugins.
             if (tonumber(delay) or 0) <= MICRO_TIMER_THRESHOLD_S then
                 return orig_scheduleIn(self_ui, delay, action, ...)
             end
             local caller_plugin = Conductor.identifyCallerPlugin()
             if not caller_plugin
                 or CORE_KOREADER_PLUGINS[caller_plugin .. ".koplugin"]
-                or Conductor.isPluginInForeground(caller_plugin)
-                or Conductor.hasActiveSubprocessForPlugin(caller_plugin) then
+                or Conductor.isPluginInForeground(caller_plugin) then
                 return orig_scheduleIn(self_ui, delay, action, ...)
             end
 
+            local key = Conductor.timerKey(action)
             local extra_args = { ... }
             local extra_n = select("#", ...)
             local wrapped_fn
@@ -1043,20 +1275,34 @@ function Conductor.installHooks()
                         _action_map[action] = nil
                     end
                 end
-                if not _enabled or Conductor.isPluginInForeground(caller_plugin) or Conductor.hasActiveSubprocessForPlugin(caller_plugin) then
+                if not _enabled or not _timer_interception then
                     action(unpack(extra_args, 1, extra_n))
                     return
                 end
+                -- Cheap timers always run now. A heavy one waits only while another
+                -- child process or background job runs, memory is low, or the user is
+                -- interacting; a plugin polling its own child process is never held.
+                if not Profiles.isHeavy(key)
+                    or Conductor.isPluginInForeground(caller_plugin)
+                    or Conductor.hasActiveSubprocessForPlugin(caller_plugin)
+                    or not shouldHoldHeavy() then
+                    _stats.timers_passed_through = _stats.timers_passed_through + 1
+                    runMeasured(key, action, extra_args, extra_n)
+                    return
+                end
+                _stats.timers_held_heavy = _stats.timers_held_heavy + 1
                 Conductor.requestSlot({
                     plugin = caller_plugin,
-                    task = "scheduled_timer",
+                    task = "heavy_timer",
                     priority = "idle_bg",
                     sync = true,
                     transparent = true,
                     dedupe_key = action,
                     _orig_action = action,
+                    _heavy = true,
+                    _deadline_s = MAX_HEAVY_HOLD_S,
                     run = function()
-                        action(unpack(extra_args, 1, extra_n))
+                        runMeasured(key, action, extra_args, extra_n)
                     end,
                 })
             end
@@ -1111,12 +1357,15 @@ function Conductor.installHooks()
                 Conductor.stabilizeBeforeFork(caller_plugin)
             end
             local pid, fd = orig_runInSubProcess(func, with_pipe, double_fork, ...)
+            -- Lets a timer that is running right now be learned as one that forks
+            _fork_counter = _fork_counter + 1
             if _enabled and pid and not double_fork then
                 _stats.subprocesses_tracked = _stats.subprocesses_tracked + 1
                 _active_subprocesses[pid] = {
                     plugin = caller_plugin or "unknown",
                     started_at = nowSeconds(),
                 }
+                reportState()
             end
             return pid, fd
         end
@@ -1124,6 +1373,7 @@ function Conductor.installHooks()
         local function onSubprocessFinished(pid)
             if pid and _active_subprocesses[pid] then
                 _active_subprocesses[pid] = nil
+                reportState()
                 if Conductor.getActiveSubprocessCount() == 0 then
                     _last_bg_finish_ts = nowSeconds()
                     collectgarbage("step", 100)
@@ -1160,6 +1410,7 @@ end
 --- Resets internal Conductor state (intended strictly for unit tests).
 function Conductor._resetForTests()
     _enabled = true
+    _timer_interception = true
     _is_suspended = false
     _is_conductor_internal = false
     _meminfo_path_override = nil
@@ -1172,6 +1423,17 @@ function Conductor._resetForTests()
     _last_critical_reclaim_ts = -999
     _last_prune_ts = -999
     _thresholds_cache = {}
+    _tight_checked_at = nil
+    _tight_cached = false
+    _last_input_ts = -999
+    _fork_counter = 0
+    _mem_level = "ok"
+    _last_avail_kb = nil
+    _session_started = false
+    _previous_session = nil
+    _timer_keys = setmetatable({}, { __mode = "k" })
+    Profiles.reset()
+    CrashReport.reset()
     _seq = 0
     _queue = {}
     _active_task = nil

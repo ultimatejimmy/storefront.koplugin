@@ -511,6 +511,8 @@ end
 
 local HEALTHY_MEM = "MemTotal: 524288 kB\nMemAvailable: 120000 kB\n"
 local CRITICAL_MEM = "MemTotal: 247852 kB\nMemFree: 15360 kB\nBuffers: 0 kB\nCached: 0 kB\n"
+-- Below the 45MB soft floor, above the 28MB critical one
+local TIGHT_MEM = "MemTotal: 247852 kB\nMemFree: 35840 kB\nBuffers: 0 kB\nCached: 0 kB\n"
 
 -- Fires the most recently scheduled UIManager timer
 local function fireLastTimer()
@@ -525,6 +527,13 @@ local function resetScenario(meminfo)
     local path = "/tmp/test_conductor_scenario.txt"
     writeMeminfo(path, meminfo or HEALTHY_MEM)
     return path
+end
+
+-- Only heavy timers are ever held; this teaches the conductor that fn's timer starts a child process
+local Profiles = require("storefront_timer_profiles")
+local function markHeavy(fn)
+    Profiles.record(Conductor.timerKey(fn), 0, 0, true)
+    return fn
 end
 
 -- ----------------------------------------------------
@@ -562,10 +571,10 @@ do
 end
 
 -- ----------------------------------------------------
--- Test 11: Intercepted timers survive suspend
+-- Test 11: Timers held under memory pressure survive suspend
 -- ----------------------------------------------------
 do
-    local path = resetScenario()
+    local path = resetScenario(TIGHT_MEM)
     local blocker_cancelled = false
     Conductor.requestSlot({
         plugin = "backup",
@@ -575,11 +584,11 @@ do
     })
 
     local ran_before, ran_during = 0, 0
-    plugin_schedule(mock_uimanager, 3, function() ran_before = ran_before + 1 end)
+    plugin_schedule(mock_uimanager, 3, markHeavy(function() ran_before = ran_before + 1 end))
     fireLastTimer()
     check("Plugin timer is serialized behind the active slot", ran_before == 0 and Conductor.getMemoryStatus().queue_depth == 1)
 
-    plugin_schedule(mock_uimanager, 3, function() ran_during = ran_during + 1 end)
+    plugin_schedule(mock_uimanager, 3, markHeavy(function() ran_during = ran_during + 1 end))
     local late_timer = table.remove(scheduled_timers)
     Conductor.onSuspend()
     late_timer.action()
@@ -603,7 +612,7 @@ do
     Conductor.setClock(function() return fake_t end)
 
     local runs = 0
-    plugin_schedule(mock_uimanager, 3, function() runs = runs + 1 end)
+    plugin_schedule(mock_uimanager, 3, markHeavy(function() runs = runs + 1 end))
     fireLastTimer()
     check("Critical memory defers an intercepted timer", runs == 0 and Conductor.getStats().slots_deferred_low_mem == 1)
 
@@ -697,7 +706,7 @@ end
 -- Test 15: Repeated timer keeps the latest arguments
 -- ----------------------------------------------------
 do
-    local path = resetScenario()
+    local path = resetScenario(TIGHT_MEM)
     local blocker_done
     Conductor.requestSlot({
         plugin = "backup",
@@ -706,6 +715,7 @@ do
     })
     local seen = {}
     local function record(value) table.insert(seen, value) end
+    markHeavy(record)
     plugin_schedule(mock_uimanager, 3, record, "old")
     fireLastTimer()
     plugin_schedule(mock_uimanager, 3, record, "new")
@@ -776,6 +786,318 @@ do
     check("autoturn timer passes through", isPassedThrough("autoturn.koplugin"))
     check("kosync timer passes through", isPassedThrough("kosync.koplugin"))
     check("Third-party plugin timer is still intercepted", not isPassedThrough("xray.koplugin"))
+    os.remove(path)
+end
+
+-- ----------------------------------------------------
+-- Test 18: Timers only wait when memory is tight, and never pay the cooldown
+-- ----------------------------------------------------
+do
+    local path = resetScenario(HEALTHY_MEM)
+    local fake_t = 5000
+    Conductor.setClock(function() return fake_t end)
+    Conductor.setCooldown(1.5)
+
+    local blocker_done
+    Conductor.requestSlot({
+        plugin = "backup",
+        priority = "idle_bg",
+        run = function(done) blocker_done = done end,
+    })
+
+    local ran = 0
+    plugin_schedule(mock_uimanager, 3, function() ran = ran + 1 end)
+    fireLastTimer()
+    check("Cheap timer runs at once despite an active background task", ran == 1)
+    check("Pass-through is counted", Conductor.getStats().timers_passed_through == 1)
+
+    writeMeminfo(path, TIGHT_MEM)
+    local cheap = 0
+    plugin_schedule(mock_uimanager, 3, function() cheap = cheap + 1 end)
+    fireLastTimer()
+    check("Cheap timer still runs at once when memory is tight", cheap == 1)
+
+    local a, b = 0, 0
+    plugin_schedule(mock_uimanager, 3, markHeavy(function() a = a + 1 end))
+    fireLastTimer()
+    plugin_schedule(mock_uimanager, 3, markHeavy(function() b = b + 1 end))
+    fireLastTimer()
+    check("Heavy timers wait behind the active task", a == 0 and b == 0)
+
+    blocker_done()
+    -- The clock does not move, so a 1.5s cooldown between them would block the second one
+    flushTimers(20, 2)
+    check("Held timers run back to back with no cooldown", a == 1 and b == 1)
+    check("Explicit background work still gets the cooldown", Conductor.getMemoryStatus().queue_depth == 0)
+    os.remove(path)
+end
+
+-- ----------------------------------------------------
+-- Test 19: A timer that starts a child process is learned as heavy and then waits
+-- ----------------------------------------------------
+do
+    local path = resetScenario(HEALTHY_MEM)
+    local fake_t = 6000
+    Conductor.setClock(function() return fake_t end)
+
+    local runs = 0
+    local function syncWithChild()
+        runs = runs + 1
+        mock_ffiutil.runInSubProcess(function() end, true)
+    end
+    local key = Conductor.timerKey(syncWithChild)
+    check("Timer key names the file and line", type(key) == "string" and key:find("storefront_conductor_test%.lua:%d+$") ~= nil)
+
+    plugin_schedule(mock_uimanager, 3, syncWithChild)
+    fireLastTimer()
+    local first_pid = next_pid
+    check("Unknown timer runs on its first firing", runs == 1)
+    check("Timer that forked is learned as heavy", Profiles.isHeavy(key) and Profiles.get(key).forked == true)
+
+    -- Another plugin's child process is still running: the heavy timer now waits
+    plugin_schedule(mock_uimanager, 3, syncWithChild)
+    fireLastTimer()
+    check("Heavy timer waits while another child process runs", runs == 1 and Conductor.getStats().timers_held_heavy == 1)
+
+    running_pids[first_pid] = nil
+    mock_ffiutil.isSubProcessDone(first_pid)
+    flushTimers()
+    check("Heavy timer runs once the child process finishes", runs == 2)
+    running_pids[next_pid] = nil
+    mock_ffiutil.isSubProcessDone(next_pid)
+
+    local cheap_runs = 0
+    local function cheapPoll() cheap_runs = cheap_runs + 1 end
+    mock_ffiutil.runInSubProcess(function() end, true)
+    plugin_schedule(mock_uimanager, 3, cheapPoll)
+    fireLastTimer()
+    check("Cheap timer is never held, even with a child process running", cheap_runs == 1)
+    running_pids[next_pid] = nil
+    mock_ffiutil.isSubProcessDone(next_pid)
+    os.remove(path)
+end
+
+-- ----------------------------------------------------
+-- Test 20: Slow or memory-hungry timers are learned as heavy, and demoted again
+-- ----------------------------------------------------
+do
+    local path = resetScenario(HEALTHY_MEM)
+    local fake_t = 7000
+    Conductor.setClock(function() return fake_t end)
+
+    local keep
+    local allocate = true
+    local function buildIndex()
+        if allocate then
+            local big = {}
+            for i = 1, 60000 do big[i] = { i, i } end
+            keep = big
+        else
+            keep = nil
+        end
+    end
+    collectgarbage("collect")
+    plugin_schedule(mock_uimanager, 3, buildIndex)
+    fireLastTimer()
+    local key = Conductor.timerKey(buildIndex)
+    local p = Profiles.get(key)
+    check("Timer that grows the heap by more than 2 MB is heavy", p and p.heavy and p.heap >= Profiles.HEAVY_HEAP_KB)
+
+    allocate = false
+    for _ = 1, 10 do
+        plugin_schedule(mock_uimanager, 3, buildIndex)
+        fireLastTimer()
+    end
+    check("Heavy timer goes back to cheap after repeated cheap runs", not Profiles.isHeavy(key))
+
+    local function slowRender() fake_t = fake_t + 0.35 end
+    plugin_schedule(mock_uimanager, 3, slowRender)
+    fireLastTimer()
+    check("Timer that runs longer than 200 ms is heavy", Profiles.isHeavy(Conductor.timerKey(slowRender)))
+    check("Measured timers are counted", Conductor.getStats().timers_measured >= 12)
+    keep = nil
+    os.remove(path)
+end
+
+-- ----------------------------------------------------
+-- Test 21: A heavy timer waits for the user to pause
+-- ----------------------------------------------------
+do
+    local path = resetScenario(HEALTHY_MEM)
+    local fake_t = 8000
+    Conductor.setClock(function() return fake_t end)
+    local runs = 0
+    local heavy = markHeavy(function() runs = runs + 1 end)
+
+    Conductor.noteUserInput()
+    fake_t = fake_t + 0.5
+    plugin_schedule(mock_uimanager, 3, heavy)
+    fireLastTimer()
+    flushTimers()
+    check("Heavy timer waits while the user is interacting", runs == 0)
+    fake_t = fake_t + 2
+    flushTimers()
+    check("Heavy timer runs once the user pauses", runs == 1)
+    os.remove(path)
+end
+
+-- ----------------------------------------------------
+-- Test 22: A held timer never waits longer than 30 seconds
+-- ----------------------------------------------------
+do
+    local path = resetScenario(HEALTHY_MEM)
+    Conductor.requestSlot({
+        plugin = "backup",
+        priority = "idle_bg",
+        lease_s = 999,
+        run = function() end, -- never calls done: the lane stays busy
+    })
+    local runs = 0
+    plugin_schedule(mock_uimanager, 3, markHeavy(function() runs = runs + 1 end))
+    fireLastTimer()
+    flushTimers(50, 5)
+    check("Heavy timer waits behind a long background job", runs == 0)
+    flushTimers(50, 30)
+    check("Held timer runs when its 30 s deadline passes", runs == 1 and Conductor.getStats().timers_hold_expired == 1)
+    os.remove(path)
+end
+
+-- ----------------------------------------------------
+-- Test 23: Learned profiles are saved, loaded and bounded
+-- ----------------------------------------------------
+do
+    Profiles.reset()
+    local file = "/tmp/test_conductor_profiles.json"
+    os.remove(file)
+    check("Nothing to save before anything is learned", Profiles.save(file) == false)
+    Profiles.record("plugin.koplugin/sync.lua:10", 0.01, 0, true)
+    Profiles.record("plugin.koplugin/clock.lua:5", 0.001, 1, false)
+    check("Profiles save once a timer becomes heavy", Profiles.save(file) == true)
+    check("Unchanged profiles are not written again", Profiles.save(file) == false)
+    Profiles.reset()
+    check("Saved heavy timers load in the next session", Profiles.load(file) == 1 and Profiles.isHeavy("plugin.koplugin/sync.lua:10"))
+    check("Cheap timers are not saved", Profiles.get("plugin.koplugin/clock.lua:5") == nil)
+
+    Profiles.reset()
+    for i = 1, Profiles.MAX_ENTRIES + 25 do Profiles.record("k" .. i .. ".lua:1", 0, 0, false) end
+    local total = Profiles.count()
+    check("Profile store never grows past its limit", total == Profiles.MAX_ENTRIES)
+    check("Oldest timers are dropped first", Profiles.get("k1.lua:1") == nil and Profiles.get("k" .. (Profiles.MAX_ENTRIES + 25) .. ".lua:1") ~= nil)
+    os.remove(file)
+end
+
+-- ----------------------------------------------------
+-- Test 24: Crash report writes only on changes, rate-limited, and detects an abnormal end
+-- ----------------------------------------------------
+do
+    local CrashReport = require("storefront_crash_report")
+    local json = require("json")
+    local file = "/tmp/test_conductor_session.json"
+    os.remove(file)
+    local clock_t = 100
+    local scheduled = {}
+    local opts = {
+        clock = function() return clock_t end,
+        schedule = function(delay, fn) scheduled[#scheduled + 1] = fn end,
+    }
+
+    CrashReport.reset()
+    check("First session has no previous report", CrashReport.start(file, opts) == nil)
+    check("Session start writes once", CrashReport.getWriteCount() == 1)
+
+    CrashReport.update({ jobs = { "xray:unit_scan_auto" }, children = { "storefront" }, level = "soft", avail_kb = 40000 })
+    check("A change within 5 s waits for a trailing write", CrashReport.getWriteCount() == 1 and #scheduled == 1)
+    CrashReport.update({ jobs = { "xray:unit_scan_auto" }, children = { "storefront", "xray" }, level = "soft" })
+    check("Further changes share the pending write", #scheduled == 1)
+    scheduled[1]()
+    check("Trailing write happens", CrashReport.getWriteCount() == 2)
+    clock_t = clock_t + 10
+    CrashReport.update({ jobs = { "xray:unit_scan_auto" }, children = { "storefront", "xray" }, level = "soft", avail_kb = 39000 })
+    check("Unchanged state is not written", CrashReport.getWriteCount() == 2)
+
+    local saved = json.decode(io.open(file):read("*a"))
+    check("Report file is small", #json.encode(saved) < 1024)
+
+    -- KOReader is killed here: no markClean. The next start sees it.
+    CrashReport.reset()
+    local previous = CrashReport.start(file, opts)
+    -- Free memory alone never causes a write, so the file holds the figure from the last write
+    check("Abnormal end is reported", previous ~= nil and previous.level == "soft" and previous.avail_kb == 40000)
+    check("Report lists jobs and child processes", previous and previous.jobs[1] == "xray:unit_scan_auto" and #previous.children == 2)
+    check("Report is noteworthy", CrashReport.isNoteworthy(previous))
+
+    CrashReport.markClean()
+    CrashReport.update({ level = "critical" })
+    local writes = CrashReport.getWriteCount()
+    CrashReport.reset()
+    check("Clean exit leaves no report", CrashReport.start(file, opts) == nil)
+    check("Nothing is written while the session is marked clean", writes == 2)
+    check("A calm abnormal end is not noteworthy", not CrashReport.isNoteworthy({ level = "ok", jobs = {}, children = {} }))
+    CrashReport.reset()
+    os.remove(file)
+end
+
+-- ----------------------------------------------------
+-- Test 25: The conductor feeds the report and surfaces the previous session once
+-- ----------------------------------------------------
+do
+    local json = require("json")
+    local settings_dir = require("datastorage"):getSettingsDir()
+    os.execute("mkdir -p " .. settings_dir)
+    local state_file = settings_dir .. "/storefront_session_state.json"
+    local f = assert(io.open(state_file, "w"))
+    f:write(json.encode({ clean = false, level = "critical", avail_kb = 20480, jobs = { "xray:unit_scan_auto" }, children = { "storefront" } }))
+    f:close()
+
+    local path = resetScenario(HEALTHY_MEM)
+    local fake_t = 9000
+    Conductor.setClock(function() return fake_t end)
+    Conductor.startSession()
+    local report = Conductor.takePreviousSessionReport()
+    check("Previous abnormal session is surfaced", report ~= nil and report.level == "critical" and report.jobs[1] == "xray:unit_scan_auto")
+    check("It is surfaced only once", Conductor.takePreviousSessionReport() == nil)
+
+    local done_fn
+    Conductor.requestSlot({ plugin = "backup", task = "nightly_backup", priority = "idle_bg", run = function(done) done_fn = done end })
+    fake_t = fake_t + 6
+    flushTimers(50, 10)
+    local state = json.decode(io.open(state_file):read("*a"))
+    check("Running background job is in the session file", state.clean == false and state.jobs[1] == "backup:nightly_backup")
+    done_fn()
+    Conductor.saveSessionState(true)
+    state = json.decode(io.open(state_file):read("*a"))
+    check("Clean exit marks the session clean", state.clean == true)
+    os.remove(state_file)
+    os.remove(path)
+end
+
+-- ----------------------------------------------------
+-- Test 26: Timer interception can be turned off while the queue keeps working
+-- ----------------------------------------------------
+do
+    local path = resetScenario(HEALTHY_MEM)
+    local blocker_done
+    Conductor.requestSlot({ plugin = "backup", priority = "idle_bg", run = function(done) blocker_done = done end })
+
+    local runs = 0
+    local heavy = markHeavy(function() runs = runs + 1 end)
+    plugin_schedule(mock_uimanager, 3, heavy)
+    local wrapped = scheduled_timers[#scheduled_timers].action
+    check("Timers are intercepted by default", Conductor.isTimerInterceptionEnabled() and wrapped ~= heavy)
+
+    Conductor.setTimerInterception(false)
+    fireLastTimer()
+    check("A timer wrapped before switching off runs straight away", runs == 1)
+    plugin_schedule(mock_uimanager, 3, heavy)
+    check("New timers are no longer wrapped", scheduled_timers[#scheduled_timers].action == heavy)
+
+    local queued_ran = false
+    Conductor.requestSlot({ plugin = "sink", priority = "idle_bg", sync = true, run = function() queued_ran = true end })
+    check("The requestSlot queue still serializes work", queued_ran == false)
+    blocker_done()
+    flushTimers()
+    check("Queued work runs after the active job", queued_ran == true)
+    Conductor.setTimerInterception(true)
     os.remove(path)
 end
 

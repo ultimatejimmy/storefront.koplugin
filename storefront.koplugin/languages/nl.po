@@ -1465,6 +1465,14 @@ msgstr "Items per pagina"
 msgid "Items per page: %d"
 msgstr "Items per pagina: %d"
 
+# en-hash: beaab0af7415618435b60a75b9ba0c89
+msgid "KOReader closed unexpectedly last time, while memory was low (%d MB free)."
+msgstr "KOReader is de vorige keer onverwacht afgesloten terwijl er weinig geheugen vrij was (%d MB vrij)."
+
+# en-hash: d6abce445dbe1467dd4172f4933b419a
+msgid "KOReader closed unexpectedly last time."
+msgstr "KOReader is de vorige keer onverwacht afgesloten."
+
 # en-hash: 6ae8e1a8a7c0ed909275ac9b2f85ab55
 msgid "Last Updated (Newest)"
 msgstr "Nieuwste"
@@ -2376,6 +2384,10 @@ msgstr "Nu herstarten"
 # en-hash: 504901d470d6b3ab83f0a01f6a947c41
 msgid "Restore: %s"
 msgstr "Herstellen: %s"
+
+# en-hash: 5ad7d492f7c8e8fc933979cae93eb914
+msgid "Running at the time: %s"
+msgstr "Op dat moment actief: %s"
 
 # en-hash: 83936a3f80ba44c78c9911f5445f2994
 msgid "Sample Text"
