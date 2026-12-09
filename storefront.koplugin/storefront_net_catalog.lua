@@ -111,8 +111,8 @@ local LEGACY_SCREENSAVER_CATALOG_URL = "https://ultimatejimmy.github.io/storefro
 local SCREENSAVER_CATALOG_ETAG_KEY = "screensaver_catalog_etag"
 local SCREENSAVER_CATALOG_LAST_FETCHED_KEY = "screensaver_catalog_last_fetched"
 
-local DEFAULT_RB_CATALOG_URL = "https://raw.githubusercontent.com/ultimatejimmy/storefront-screensavers/main/readerbackdrop.lite.json"
-local FALLBACK_RB_CATALOG_URL = "https://ultimatejimmy.github.io/storefront-screensavers/readerbackdrop.lite.json"
+local DEFAULT_RB_CATALOG_URL = "https://ultimatejimmy.github.io/storefront-screensavers/readerbackdrop.lite.json"
+local FALLBACK_RB_CATALOG_URL = "https://raw.githubusercontent.com/ultimatejimmy/storefront-screensavers/main/readerbackdrop.lite.json"
 local RB_CATALOG_ETAG_KEY = "readerbackdrop_catalog_etag"
 
 local DEFAULT_COLLECTIONS_CATALOG_URL = "https://ultimatejimmy.github.io/storefront-screensavers/collections.lite.json"
@@ -618,8 +618,10 @@ function CatalogClient.fetchScreensaverCatalogToFile(dest_path)
         else
             os.remove(dest_path)
             local err_str = tonumber(res_code) and ("HTTP " .. tostring(res_code)) or tostring(res_code)
-            logger.warn("Storefront screensaver catalog fetch error from", target_url, err_str)
-            if StorefrontLogger then StorefrontLogger.warn("Storefront: screensavers catalog fetch error from " .. tostring(target_url) .. ": " .. tostring(err_str)) end
+            local is_last_url = (target_url == urls_to_try[#urls_to_try])
+            local log_fn = is_last_url and logger.warn or logger.info
+            log_fn("Storefront: screensaver catalog fetch error from", target_url, err_str)
+            if StorefrontLogger then (is_last_url and StorefrontLogger.warn or StorefrontLogger.info)("Storefront: screensavers catalog fetch error from " .. tostring(target_url) .. ": " .. tostring(err_str)) end
             last_err = err_str
         end
     end
@@ -685,8 +687,10 @@ function CatalogClient.fetchReaderBackdropCatalogToFile(dest_path)
         else
             os.remove(dest_path)
             local err_str = tonumber(res_code) and ("HTTP " .. tostring(res_code)) or tostring(res_code)
-            logger.warn("Storefront: ReaderBackdrop catalog fetch error from", target_url, err_str)
-            if StorefrontLogger then StorefrontLogger.warn("Storefront: ReaderBackdrop catalog fetch error from " .. tostring(target_url) .. ": " .. tostring(err_str)) end
+            local is_last_url = (target_url == urls_to_try[#urls_to_try])
+            local log_fn = is_last_url and logger.warn or logger.info
+            log_fn("Storefront: ReaderBackdrop catalog fetch error from", target_url, err_str)
+            if StorefrontLogger then (is_last_url and StorefrontLogger.warn or StorefrontLogger.info)("Storefront: ReaderBackdrop catalog fetch error from " .. tostring(target_url) .. ": " .. tostring(err_str)) end
             last_err = err_str
         end
     end
@@ -752,8 +756,10 @@ function CatalogClient.fetchCollectionsCatalogToFile(dest_path)
         else
             os.remove(dest_path)
             local err_str = tonumber(res_code) and ("HTTP " .. tostring(res_code)) or tostring(res_code)
-            logger.warn("Storefront: collections catalog fetch error from", target_url, err_str)
-            if StorefrontLogger then StorefrontLogger.warn("Storefront: collections catalog fetch error from " .. tostring(target_url) .. ": " .. tostring(err_str)) end
+            local is_last_url = (target_url == urls_to_try[#urls_to_try])
+            local log_fn = is_last_url and logger.warn or logger.info
+            log_fn("Storefront: collections catalog fetch error from", target_url, err_str)
+            if StorefrontLogger then (is_last_url and StorefrontLogger.warn or StorefrontLogger.info)("Storefront: collections catalog fetch error from " .. tostring(target_url) .. ": " .. tostring(err_str)) end
             last_err = err_str
         end
     end
@@ -841,8 +847,10 @@ function CatalogClient.fetchFontsCatalogToFile(dest_path)
         else
             os.remove(dest_path)
             local err_str = tonumber(res_code) and ("HTTP " .. tostring(res_code)) or tostring(res_code)
-            logger.warn("Storefront: fonts catalog fetch error from", target_url, err_str)
-            if StorefrontLogger then StorefrontLogger.warn("Storefront: fonts catalog fetch error from " .. tostring(target_url) .. ": " .. tostring(err_str)) end
+            local is_last_url = (target_url == urls_to_try[#urls_to_try])
+            local log_fn = is_last_url and logger.warn or logger.info
+            log_fn("Storefront: fonts catalog fetch error from", target_url, err_str)
+            if StorefrontLogger then (is_last_url and StorefrontLogger.warn or StorefrontLogger.info)("Storefront: fonts catalog fetch error from " .. tostring(target_url) .. ": " .. tostring(err_str)) end
             last_err = err_str
         end
     end
