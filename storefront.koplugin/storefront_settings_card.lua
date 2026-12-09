@@ -643,6 +643,54 @@ function StorefrontSettingsCard.show(Storefront, initial_view, on_close)
                 token_dialog:onShowKeyboard()
             end)
 
+            -- Row 6: GitHub download mirror (fallback when GitHub is unreachable)
+            local StorefrontMirror = require("storefront_mirror")
+            local mirror_widget = TextWidget:new{
+                text = StorefrontMirror.getDisplayName() or _("Not set"),
+                face = Font:getFace("cfont", subtext_font_size),
+                fgcolor = storefront_theme.color_label_dim,
+            }
+            add_row(content_vg, nil, _("GitHub download mirror"), mirror_widget, function()
+                local mirror_dialog
+                mirror_dialog = InputDialog:new{
+                    title = _("GitHub download mirror"),
+                    description = _("Optional. If a download from GitHub fails or times out, Storefront retries it through this mirror. The file then passes through that third-party service."),
+                    input = StorefrontMirror.getPrefix() or "",
+                    input_hint = "https://gh-proxy.com/",
+                    buttons = {
+                        {
+                            {
+                                text = _("Cancel"),
+                                callback = function() UIManager:close(mirror_dialog) end,
+                            },
+                            {
+                                text = _("Clear"),
+                                callback = function()
+                                    StorefrontMirror.setPrefix(nil)
+                                    UIManager:close(mirror_dialog)
+                                    renderView("catalog")
+                                end,
+                            },
+                            {
+                                text = _("Save"),
+                                is_enter_default = true,
+                                callback = function()
+                                    if not StorefrontMirror.setPrefix(mirror_dialog:getInputText()) then
+                                        InfoMessage:new{ text = _("The mirror must be an http:// or https:// address."), timeout = 3 }:show()
+                                        return
+                                    end
+                                    UIManager:close(mirror_dialog)
+                                    renderView("catalog")
+                                    InfoMessage:new{ text = _("Download mirror saved."), timeout = 2 }:show()
+                                end,
+                            },
+                        },
+                    },
+                }
+                UIManager:show(mirror_dialog)
+                mirror_dialog:onShowKeyboard()
+            end)
+
         elseif current_view == "screensavers" then
             local StorefrontScreensaverMgr = require("storefront_screensaver_mgr")
             local ss_settings = StorefrontScreensaverMgr.getScreensaverSettings() or {}
