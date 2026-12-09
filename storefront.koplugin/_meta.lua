@@ -12,6 +12,6 @@ end
 return {
     fullname = "Storefront",
     description = _("menu_storefront_desc"),
-    version = "26.12.8-beta2",
+    version = "26.12.9-beta",
     author = "ultimatejimmy",
 }
