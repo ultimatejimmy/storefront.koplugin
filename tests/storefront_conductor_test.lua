@@ -1139,7 +1139,7 @@ end
 -- ----------------------------------------------------
 do
     local path = resetScenario(HEALTHY_MEM)
-    check("API_VERSION is exposed for feature detection", Conductor.API_VERSION == 2)
+    check("API_VERSION is exposed for feature detection", Conductor.API_VERSION == 3)
 
     -- Not a tail call, so the plugin's frame stays on the stack
     local from_plugin = assert(compile([[
@@ -1212,26 +1212,38 @@ local function kindleMem(free_mb)
 end
 
 -- ----------------------------------------------------
--- Test 30: A job's memory cost is learned from the drop in free memory while it runs
+-- Test 30: A job's memory cost is its own child memory, not the system-wide drop
 -- ----------------------------------------------------
 do
     local path = resetScenario(kindleMem(120))
     local fake_t = 11000
     Conductor.setClock(function() return fake_t end)
+    local function writeStatm(pid, resident_pages, shared_pages)
+        os.execute("mkdir -p " .. FAKE_PROC .. "/" .. pid)
+        local f = assert(io.open(FAKE_PROC .. "/" .. pid .. "/statm", "w"))
+        f:write(string.format("100000 %d %d 10 0 5 0\n", resident_pages, shared_pages)); f:close()
+    end
 
-    local finish
+    local finish, child
+    writeStatm(next_pid + 1, 11000, 2000) -- the child's size right after fork: 36000 KB, shared with KOReader
+    local fork_in_job = assert(compile([[
+        local ffiutil = ...
+        local pid = ffiutil.runInSubProcess(function() end, true)
+        return pid
+    ]], "@/x/plugins/storefront.koplugin/main.lua"))
     Conductor.requestSlot({ plugin = "storefront", task = "catalog_sync", priority = "idle_bg",
-        run = function(done) finish = done end })
-    writeMeminfo(path, kindleMem(70)) -- the job's child process takes 50 MB
+        run = function(done) finish = done; child = fork_in_job(mock_ffiutil) end })
+    writeStatm(child, 15000, 2000) -- grows to 13000 private pages (52000 KB): 16000 KB added
+    writeMeminfo(path, kindleMem(40)) -- unrelated memory use meanwhile (above the critical floor): must not count
     fake_t = fake_t + 1.5
     flushTimers(10, 2)
-    writeMeminfo(path, kindleMem(95))
+    running_pids[child] = nil; mock_ffiutil.isSubProcessDone(child)
     finish()
     local cost = Profiles.jobCost("storefront:catalog_sync")
-    check("Job cost is the biggest drop seen while it ran", cost == 50 * 1024)
+    check("Job cost is the child's growth since fork, ignoring unrelated drops", cost and cost >= 16000 and cost < 17000)
 
     Profiles.recordJobCost("storefront:catalog_sync", 10 * 1024)
-    check("One smaller run only lets the learned cost decay slowly", Profiles.jobCost("storefront:catalog_sync") >= 40 * 1024)
+    check("One smaller run only lets the learned cost decay slowly", Profiles.jobCost("storefront:catalog_sync") >= 13000)
     os.remove(path)
 end
 
@@ -1442,6 +1454,106 @@ do
     check("It runs once that child has finished", starts == 2)
     running_pids[next_pid] = nil
     mock_ffiutil.isSubProcessDone(next_pid)
+    os.remove(path)
+end
+
+-- ----------------------------------------------------
+-- Test 38: A skipped job's learned cost shrinks, so it is not skipped forever
+-- ----------------------------------------------------
+do
+    local path = resetScenario(kindleMem(60)) -- 60 MB free; needs 28 + 50
+    local fake_t = 16000
+    Conductor.setClock(function() return fake_t end)
+    Profiles.recordJobCost("nimbus:catalog_sync", 50 * 1024)
+    local ran = false
+    for _ = 1, 8 do -- each attempt: 4 waits, then a skip that shrinks the cost by 30 %
+        Conductor.requestSlot({ plugin = "nimbus", task = "catalog_sync", priority = "idle_bg", sync = true,
+            run = function() ran = true end })
+        for _ = 1, 6 do fake_t = fake_t + 20; flushTimers(5, 20) end
+        if ran then break end
+    end
+    local cost = Profiles.jobCost("nimbus:catalog_sync")
+    check("After repeated skips the job eventually runs", ran == true)
+    check("The learned cost came down below the free memory", cost < 32 * 1024)
+    os.remove(path)
+end
+
+-- ----------------------------------------------------
+-- Test 39: Interactive jobs wait only twice for room
+-- ----------------------------------------------------
+do
+    local path = resetScenario(kindleMem(60))
+    local fake_t = 17000
+    Conductor.setClock(function() return fake_t end)
+    Profiles.recordJobCost("nimbus:fetch_covers", 50 * 1024)
+    local ran = false
+    Conductor.requestSlot({ plugin = "nimbus", task = "fetch_covers", priority = "interactive_bg", sync = true,
+        run = function() ran = true end })
+    for _ = 1, 4 do fake_t = fake_t + 20; flushTimers(5, 20) end
+    check("An interactive job runs after two waits", ran and Conductor.getStats().slots_deferred_cost == 2)
+    os.remove(path)
+end
+
+-- ----------------------------------------------------
+-- Test 40: cancel and on_cancel_bg are told why the job was stopped
+-- ----------------------------------------------------
+do
+    local path = resetScenario(kindleMem(120))
+    local fake_t = 18000
+    Conductor.setClock(function() return fake_t end)
+    local cancel_reasons, plugin_reasons = {}, {}
+    Conductor.registerPlugin({ plugin = "beeline", on_cancel_bg = function(r) plugin_reasons[#plugin_reasons + 1] = r end })
+    local function startJob(extra)
+        local opts = { plugin = "beeline", task = "inbox_sync", priority = "idle_bg", lease_s = 10,
+            run = function() end, cancel = function(r) cancel_reasons[#cancel_reasons + 1] = r end }
+        for k, v in pairs(extra or {}) do opts[k] = v end
+        return Conductor.requestSlot(opts)
+    end
+
+    startJob()
+    fake_t = fake_t + 11
+    flushTimers(5, 10)
+    check("Lease expiry says lease_expired", cancel_reasons[1] == "lease_expired" and plugin_reasons[1] == "lease_expired")
+
+    startJob()
+    writeMeminfo(path, kindleMem(20))
+    fake_t = fake_t + 11
+    flushTimers(5, 20)
+    check("The memory watcher says low_memory", cancel_reasons[2] == "low_memory" and plugin_reasons[2] == "low_memory")
+
+    writeMeminfo(path, kindleMem(120))
+    fake_t = fake_t + 5
+    flushTimers(5, 20)
+    startJob()
+    Conductor.onSuspend()
+    check("Suspend says suspend", cancel_reasons[3] == "suspend" and plugin_reasons[3] == "suspend")
+    Conductor.onResume()
+
+    local handle = startJob({ lease_s = 100 })
+    handle.cancel()
+    check("handle.cancel says cancelled and skips on_cancel_bg", cancel_reasons[4] == "cancelled" and #plugin_reasons == 3)
+    os.remove(path)
+end
+
+-- ----------------------------------------------------
+-- Test 41: A child started inside a job is not credited to the timer that submitted the job
+-- ----------------------------------------------------
+do
+    local path = resetScenario(HEALTHY_MEM)
+    local timer_chunk = assert(compile([[
+        local ui, C, ffiutil = ...
+        local function submitScan()
+            C.requestSlot({ plugin = "xray", task = "unit_scan_auto", priority = "idle_bg", sync = true,
+                run = function() ffiutil.runInSubProcess(function() end, true) end })
+        end
+        ui:scheduleIn(3, submitScan)
+        return submitScan
+    ]], "@/x/plugins/xray.koplugin/main.lua"))
+    local submit = timer_chunk(mock_uimanager, Conductor, mock_ffiutil)
+    fireLastTimer()
+    local key = Conductor.timerKey(submit)
+    check("The job's child is not credited to the submitting timer", not Profiles.startsChildren(key))
+    running_pids[next_pid] = nil; mock_ffiutil.isSubProcessDone(next_pid)
     os.remove(path)
 end
 

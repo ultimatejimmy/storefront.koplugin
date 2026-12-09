@@ -153,6 +153,18 @@ function Profiles.recordJobCost(key, peak_kb)
     e.seen = _tick
 end
 
+--- Shrinks a job's learned cost, used when the job is skipped for lack of room: it did
+--- not run, so no new measurement will ever lower the figure.
+---@param key string "plugin:task"
+---@param factor number multiplier below 1
+function Profiles.decayJobCost(key, factor)
+    local e = key and _jobs[key]
+    if not e then return end
+    local before = e.cost
+    e.cost = math.floor(e.cost * (tonumber(factor) or 0.7))
+    if e.cost ~= before then _dirty = true end
+end
+
 ---@param key string "plugin:task"
 ---@return number|nil learned peak memory in KB
 function Profiles.jobCost(key)

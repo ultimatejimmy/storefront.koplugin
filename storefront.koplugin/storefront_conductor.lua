@@ -24,9 +24,11 @@ if not ok_log then StorefrontLogger = nil end
 local Conductor = {}
 
 --- API version, for feature detection by plugins that integrate optionally.
+--- 3: cancel and on_cancel_bg receive a reason; job cost is measured from the job's own
+---    memory; skipped jobs' learned cost decays; interactive jobs wait less for room.
 --- 2: heavy-timer learning, setManageOtherPlugins, reclaim tells each plugin once,
 ---    reclaimMemory returns plugins_notified and heap_freed_kb.
-Conductor.API_VERSION = 2
+Conductor.API_VERSION = 3
 
 -- Ensure a single shared instance regardless of require path (e.g. "storefront_conductor")
 if not package.loaded["storefront_conductor"] then
@@ -59,6 +61,8 @@ local MAX_HEAVY_HOLD_S            = 30
 local USER_ACTIVE_WINDOW_S        = 2.0
 local COST_SAMPLE_INTERVAL_S      = 1.0
 local MAX_COST_DEFERRALS          = 4      -- waits of 2, 4, 8 and 16 s for room to run
+local MAX_COST_DEFERRALS_INTERACTIVE = 2  -- interactive jobs wait only 2 and 4 s
+local SKIPPED_COST_DECAY          = 0.7   -- learned cost multiplier each time a job is skipped for room
 local WATCH_INTERVAL_S            = 1.0
 local INPUT_MEM_CHECK_INTERVAL_S  = 5.0
 local CHILD_OOM_SCORE_ADJ         = 800    -- the kernel kills a background child before KOReader
@@ -92,6 +96,7 @@ local _tight_checked_at = nil
 local _tight_cached = false
 local _last_input_ts = -999
 local _fork_counter = 0
+local _slot_run_depth = 0
 local _mem_level = "ok"
 local _last_avail_kb = nil
 local _session_started = false
@@ -776,17 +781,18 @@ end
 --- Stops the active background task and frees its slot.
 ---@param task table
 ---@param notify_plugin boolean Also run the owner's registered on_cancel_bg
-local function cancelActiveTask(task, notify_plugin)
+---@param reason string "preempted" | "low_memory" | "lease_expired" | "suspend" | "cancelled", passed to cancel and on_cancel_bg
+local function cancelActiveTask(task, notify_plugin, reason)
     if task.finished then return end
     -- Mark first so a done() or cancel() made from inside the callbacks is a no-op.
     -- _active_task stays set meanwhile so nothing new starts mid-cancellation.
     task.finished = true
     if type(task.cancel) == "function" then
-        pcall(task.cancel)
+        pcall(task.cancel, reason)
     end
     local reg = notify_plugin and task.plugin and _registered_plugins[task.plugin]
     if reg and type(reg.on_cancel_bg) == "function" then
-        pcall(reg.on_cancel_bg)
+        pcall(reg.on_cancel_bg, reason)
     end
     if _active_task == task then
         _active_task = nil
@@ -798,7 +804,7 @@ end
 local function preemptIdleWork()
     if _active_task and _active_task.priority == "idle_bg" then
         _stats.slots_preempted = _stats.slots_preempted + 1
-        cancelActiveTask(_active_task, true)
+        cancelActiveTask(_active_task, true, "preempted")
     end
 end
 
@@ -833,21 +839,42 @@ end
 
 local ensureWatcher -- defined with the memory watcher below
 
---- Samples a running job's memory use: the drop in available memory since it started.
+--- Private (not shared with KOReader) resident memory of a child process, in KB, from
+--- /proc/<pid>/statm. Nil if the file can't be read.
+---@param pid number
+---@return number|nil
+local function childPrivateKb(pid)
+    local f = io.open(_proc_root .. "/" .. tostring(pid) .. "/statm", "r")
+    if not f then return nil end
+    local _, resident, shared = f:read("*number", "*number", "*number")
+    f:close()
+    if not resident then return nil end
+    return math.max(0, resident - (shared or 0)) * 4 -- 4 KB pages
+end
+
+--- Samples what a running job costs: the private memory of its plugin's child processes
+--- plus how much KOReader's own Lua heap has grown since the job started. Unlike the
+--- drop in system free memory, this does not count whatever else the user is doing.
 ---@param task table
 local function sampleJobCost(task)
-    if not task.cost_start_kb then return end
-    local available_kb = readAvailableKb()
-    if available_kb then
-        task.cost_peak_kb = math.max(task.cost_peak_kb or 0, task.cost_start_kb - available_kb)
+    if not task.cost_heap_start_kb then return end
+    local cost_kb = math.max(0, collectgarbage("count") - task.cost_heap_start_kb)
+    for pid, info in pairs(_active_subprocesses) do
+        if info.plugin == task.plugin then
+            -- A fresh child already "holds" KOReader's pages through copy-on-write, so only
+            -- what it has added since it was forked counts
+            cost_kb = cost_kb + math.max(0, (childPrivateKb(pid) or 0) - (info.base_kb or 0))
+        end
     end
+    task.cost_peak_kb = math.max(task.cost_peak_kb or 0, cost_kb)
 end
 
 local function startCostSampler(task)
-    task.cost_start_kb = readAvailableKb()
+    task.cost_heap_start_kb = collectgarbage("count")
+    task.cost_start_kb = task.cost_heap_start_kb
     task.cost_peak_kb = 0
     -- A sync job finishes before any timer could fire; done() takes its one sample
-    if not task.cost_start_kb or task.sync then return end
+    if task.sync then return end
     local function tick()
         if task.finished or _active_task ~= task then return end
         sampleJobCost(task)
@@ -868,6 +895,18 @@ reportState = function()
     end
     table.sort(children)
     CrashReport.update({ jobs = jobs, children = children, level = _mem_level, avail_kb = _last_avail_kb })
+end
+
+--- Runs a job's body. Children it starts belong to the job, so while it runs they are not
+--- credited to a timer that happened to submit the job (timers are not jobs).
+local function runSlotBody(task, done)
+    if task.transparent then
+        return xpcall(function() task.run(done) end, debug.traceback)
+    end
+    _slot_run_depth = _slot_run_depth + 1
+    local ok, err = xpcall(function() task.run(done) end, debug.traceback)
+    _slot_run_depth = _slot_run_depth - 1
+    return ok, err
 end
 
 local function executeTask(task)
@@ -900,13 +939,18 @@ local function executeTask(task)
             if available_kb and cost_kb and available_kb >= critical_kb and available_kb < critical_kb + cost_kb then
                 local label = string.format("%s:%s (needs ~%d KB, %d KB free)",
                     tostring(task.plugin), tostring(task.task), cost_kb, available_kb)
-                if (task.cost_deferrals or 0) < MAX_COST_DEFERRALS then
+                -- Someone is waiting on an interactive job, so it gives up waiting sooner
+                local max_waits = task.priority == "idle_bg" and MAX_COST_DEFERRALS or MAX_COST_DEFERRALS_INTERACTIVE
+                if (task.cost_deferrals or 0) < max_waits then
                     deferForCost(task)
                     logInfo("waiting for room to run " .. label)
                     schedulePump(0.1)
                     return
                 elseif task.priority == "idle_bg" then
                     _stats.slots_rejected_low_mem = _stats.slots_rejected_low_mem + 1
+                    -- A job that is skipped never runs, so its learned cost could never come down
+                    -- and it would be skipped forever. Let it shrink on every skip.
+                    Profiles.decayJobCost(jobKey(task), SKIPPED_COST_DECAY)
                     logWarn("skipping " .. label .. ": no room after repeated waits")
                     if type(task.on_rejected) == "function" then
                         pcall(task.on_rejected, "low_memory")
@@ -964,9 +1008,7 @@ local function executeTask(task)
                 end
             end)
         end
-        local ok, err = xpcall(function()
-            task.run(fgDone)
-        end, debug.traceback)
+        local ok, err = runSlotBody(task, fgDone)
         if not ok then
             logWarn("foreground task error: " .. tostring(err))
             fgDone()
@@ -1020,15 +1062,13 @@ local function executeTask(task)
             _stats.lease_expirations = _stats.lease_expirations + 1
             logWarn(string.format("slot lease expired for %s:%s after %.1fs, cancelling",
                 tostring(task.plugin), tostring(task.task), elapsed))
-            cancelActiveTask(task, true)
+            cancelActiveTask(task, true, "lease_expired")
             schedulePump(0.1)
         end
         scheduleInternal(lease_s, checkLease)
     end
 
-    local ok, err = xpcall(function()
-        task.run(done)
-    end, debug.traceback)
+    local ok, err = runSlotBody(task, done)
     if not ok then
         logWarn(string.format("task %s:%s failed: %s", tostring(task.plugin), tostring(task.task), tostring(err)))
         done()
@@ -1101,7 +1141,7 @@ local function makeHandle(task)
             task.cancelled = true
             if _active_task == task then
                 -- The caller targeted this one task, so leave the plugin's other work alone
-                cancelActiveTask(task, false)
+                cancelActiveTask(task, false, "cancelled")
                 schedulePump(0.05)
             end
         end,
@@ -1131,7 +1171,7 @@ local function watchMemory()
                 _stats.slots_preempted_low_mem = _stats.slots_preempted_low_mem + 1
                 logWarn(string.format("stopping %s:%s: only %d KB free while it ran",
                     tostring(task.plugin), tostring(task.task), available_kb))
-                cancelActiveTask(task, true)
+                cancelActiveTask(task, true, "low_memory")
                 if type(task.on_rejected) == "function" then
                     pcall(task.on_rejected, "low_memory")
                 end
@@ -1276,7 +1316,7 @@ end
 function Conductor.onSuspend()
     _is_suspended = true
     if _active_task and _active_task.priority == "idle_bg" then
-        cancelActiveTask(_active_task, true)
+        cancelActiveTask(_active_task, true, "suspend")
     end
     -- Drop queued idle_bg API tasks on suspend; intercepted timers wait for resume
     for i = #_queue, 1, -1 do
@@ -1586,13 +1626,14 @@ function Conductor.installHooks()
             end
             local pid, fd = orig_runInSubProcess(func, with_pipe, double_fork, ...)
             -- Lets a timer that is running right now be learned as one that forks
-            _fork_counter = _fork_counter + 1
+            if _slot_run_depth == 0 then _fork_counter = _fork_counter + 1 end
             if _enabled and pid and not double_fork then
                 _stats.subprocesses_tracked = _stats.subprocesses_tracked + 1
                 _active_subprocesses[pid] = {
                     plugin = caller_plugin or "unknown",
                     started_at = nowSeconds(),
                 }
+                _active_subprocesses[pid].base_kb = childPrivateKb(pid)
                 -- API plugins' children always; other plugins' only while they are managed
                 if _timer_interception or (caller_plugin and _registered_plugins[caller_plugin]) then
                     pcall(deprioritizeChild, pid)
@@ -1660,6 +1701,7 @@ function Conductor._resetForTests()
     _tight_cached = false
     _last_input_ts = -999
     _fork_counter = 0
+    _slot_run_depth = 0
     _mem_level = "ok"
     _last_avail_kb = nil
     _session_started = false
