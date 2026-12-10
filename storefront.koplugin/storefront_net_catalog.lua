@@ -419,6 +419,13 @@ local function checkCatalogSignature(catalog_url, catalog_sha256, kind)
     end
 end
 
+--- After a failed signature check, download the catalog again even if it hasn't
+--- changed: a "not modified" reply would leave the failure showing indefinitely.
+local function signatureNeedsRecheck(kind)
+    local status = StorefrontSettings:readSetting(kind .. "_sig_status")
+    return status == "invalid" or status == "error"
+end
+
 function CatalogClient.fetchCatalog(url_to_fetch)
     local urls_to_try = {}
     -- Only the official catalog and its official fallback are ever fetched.
@@ -429,7 +436,7 @@ function CatalogClient.fetchCatalog(url_to_fetch)
     end
 
     local etag = nil
-    if Cache.countRepos("plugin") > 0 then
+    if Cache.countRepos("plugin") > 0 and not signatureNeedsRecheck("catalog") then
         etag = CatalogClient.getStoredEtag()
     end
 
@@ -549,7 +556,7 @@ function CatalogClient.fetchCatalogToFile(url_to_fetch, dest_path)
     end
 
     local etag = nil
-    if Cache.countRepos("plugin") > 0 then
+    if Cache.countRepos("plugin") > 0 and not signatureNeedsRecheck("catalog") then
         etag = CatalogClient.getStoredEtag()
     end
 
@@ -841,7 +848,7 @@ function CatalogClient.fetchFontsCatalogToFile(dest_path)
     }
 
     local etag = nil
-    if CatalogClient.hasDedicatedFontsCatalog() then
+    if CatalogClient.hasDedicatedFontsCatalog() and not signatureNeedsRecheck("fonts") then
         etag = CatalogClient.getStoredFontsCatalogEtag()
     end
 

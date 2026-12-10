@@ -94,8 +94,12 @@ end
 local socketutil = require("socketutil")
 local orig_file_sink = socketutil.file_sink
 local requested, sig_code = {}, 404
+local last_if_none_match
 local function fakeRequest(req)
     table.insert(requested, req.url)
+    if not req.url:find("%.sig%.json$") then
+        last_if_none_match = req.headers and req.headers["If-None-Match"]
+    end
     if req.url:find("catalog%.sig%.json$") then
         return 1, sig_code, {}
     end
@@ -133,6 +137,18 @@ local fetched, fetch_err = pcall(function()
     ok, result, msg = fetch()
     check("catalog still loads when the signature can't be fetched", ok == true and result == "updated")
     check("and the previous status is kept", msg:find("catalog_sig_status", 1, true) == nil)
+
+    local Settings = require("storefront_settings")
+    CatalogClient.hasDedicatedFontsCatalog = function() return true end
+    CatalogClient.getStoredFontsCatalogEtag = function() return "abc" end
+    CatalogClient._etag_sink, CatalogClient._count_sink = {}, {}
+    Settings:saveSetting("fonts_sig_status", "verified")
+    CatalogClient.fetchFontsCatalogToFile(tmp)
+    check("asks 'only if changed' after a good check", last_if_none_match == "abc")
+    Settings:saveSetting("fonts_sig_status", "invalid")
+    CatalogClient.fetchFontsCatalogToFile(tmp)
+    check("downloads again after a failed check", last_if_none_match == nil)
+    Settings:saveSetting("fonts_sig_status", nil)
 
     CatalogClient._etag_sink, CatalogClient._count_sink = nil, nil
     os.remove(tmp)
