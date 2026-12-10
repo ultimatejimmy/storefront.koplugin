@@ -328,6 +328,9 @@ def fetch_plugin_meta_version(owner, repo, default_branch="main"):
     return None
 
 
+SHA256_DIGEST_RE = re.compile(r"sha256:[0-9a-f]{64}")
+
+
 def parse_release_dict(rel):
     if not rel or not isinstance(rel, dict) or "tag_name" not in rel:
         return None
@@ -339,12 +342,16 @@ def parse_release_dict(rel):
         asset_name = asset.get("name", "")
         url = asset.get("browser_download_url", "")
         if asset_name and url and asset_name.lower().endswith(".zip"):
-            parsed_assets.append({
+            entry = {
                 "name": asset_name,
                 "browser_download_url": url,
                 "size": asset.get("size", 0),
                 "content_type": asset.get("content_type", ""),
-            })
+            }
+            digest = (asset.get("digest") or "").lower()
+            if SHA256_DIGEST_RE.fullmatch(digest):
+                entry["digest"] = digest
+            parsed_assets.append(entry)
             if not download_url:
                 download_url = url
     if not download_url and "zipball_url" in rel:
@@ -356,7 +363,23 @@ def parse_release_dict(rel):
         "name": rel.get("name") or "",
         "prerelease": rel.get("prerelease", False),
         "assets": parsed_assets,
+        # Older assets have no digest on GitHub at all; this stops them being refetched forever.
+        "digests_checked": True,
     }
+
+
+def record_missing_digests(record):
+    """True if a cached record has release assets that were never checked for a SHA-256 digest."""
+    if not isinstance(record, dict):
+        return False
+    for key in ("latest_release", "latest_prerelease"):
+        release = record.get(key)
+        if not isinstance(release, dict) or release.get("digests_checked"):
+            continue
+        for asset in release.get("assets") or []:
+            if not asset.get("digest"):
+                return True
+    return False
 
 
 def get_releases(owner, repo):
@@ -399,6 +422,7 @@ def prefetch_releases_graphql(repos_to_fetch):
                                 downloadUrl
                                 size
                                 contentType
+                                digest
                             }}
                         }}
                     }}
@@ -434,6 +458,7 @@ def prefetch_releases_graphql(repos_to_fetch):
                         "browser_download_url": a.get("downloadUrl", ""),
                         "size": a.get("size", 0),
                         "content_type": a.get("contentType", ""),
+                        "digest": a.get("digest") or "",
                     })
                 converted_rel = {
                     "tag_name": node.get("tagName", ""),
@@ -582,7 +607,8 @@ def process_single_repo(repo_item, is_patch, existing_record=None, prefetch_map=
         if is_patch and cached_patch_files:
             record["patch_files"] = cached_patch_files
             return record, True
-        elif not is_patch and ("latest_release" in existing_record or "latest_prerelease" in existing_record):
+        elif not is_patch and ("latest_release" in existing_record or "latest_prerelease" in existing_record) \
+                and not record_missing_digests(existing_record):
             if "latest_release" in existing_record:
                 record["latest_release"] = existing_record["latest_release"]
             if "latest_prerelease" in existing_record:
@@ -687,7 +713,9 @@ def process_repos(queries, is_patch=False, existing_by_id=None):
             r_id = repo_item.get("id")
             pushed_at = repo_item.get("pushed_at") or ""
             ex = existing_by_id.get(r_id)
-            if not (ex and pushed_at and ex.get("pushed_at") == pushed_at and ("latest_release" in ex or "latest_prerelease" in ex)):
+            up_to_date = ex and pushed_at and ex.get("pushed_at") == pushed_at \
+                and ("latest_release" in ex or "latest_prerelease" in ex)
+            if not up_to_date or record_missing_digests(ex):
                 owner = (repo_item.get("owner") or {}).get("login", "")
                 name = repo_item.get("name", "")
                 if owner and name:

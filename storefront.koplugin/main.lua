@@ -3355,11 +3355,6 @@ function Storefront:_scanUpdatesForDirectApi(tracked, tracked_patches)
                 ["User-Agent"] = "KOReader-Storefront",
                 ["Accept"] = "text/plain",
             }
-            local token = GitHub.getToken and GitHub.getToken()
-            if token and token ~= "" then
-                local scheme = (StorefrontConfig and StorefrontConfig.auth and StorefrontConfig.auth.github and StorefrontConfig.auth.github.scheme) or "token"
-                headers["Authorization"] = string.format("%s %s", scheme, token)
-            end
             local code
             socketutil:set_timeout(5, 10)
             pcall(function()
@@ -5169,6 +5164,11 @@ function Storefront:rememberInstall(info, repo)
         if info.sha then
             record.sha = info.sha
         end
+        -- Fingerprint of the archive this install came from.
+        if info.zip_sha256 then
+            record.zip_sha256 = info.zip_sha256
+            record.hash_verified = info.hash_verified == true
+        end
         InstallStore.upsert(info.plugin_dirname, record)
         
         -- Clear ignored release if user installed the ignored version
@@ -5221,11 +5221,6 @@ fetchGitHubRaw = function(owner, repo_name, branch, path)
         ["User-Agent"] = "KOReader-Storefront",
         ["Accept"] = "text/plain",
     }
-    local token = GitHub and GitHub.getToken and GitHub.getToken()
-    if token and token ~= "" then
-        local scheme = (StorefrontConfig and StorefrontConfig.auth and StorefrontConfig.auth.github and StorefrontConfig.auth.github.scheme) or "token"
-        headers["Authorization"] = string.format("%s %s", scheme, token)
-    end
     local ok_su, socketutil = pcall(require, "socketutil")
     if ok_su and socketutil and socketutil.set_timeout then
         socketutil:set_timeout(5, 10)
@@ -10406,6 +10401,7 @@ function Storefront:showBrowser(kind)
     local refresh_mode = self._browser_refresh_mode_hint or "full"
     self._browser_refresh_mode_hint = nil
     UIManager:setDirty(dialog, refresh_mode)
+    self:maybeShowDirectApiNotice()
         end)
         if not ok then
             local InfoMessage = require("ui/widget/infomessage")
@@ -10414,6 +10410,49 @@ function Storefront:showBrowser(kind)
                 text = err_msg,
             })
         end
+    end)
+end
+
+--- Tells Direct API users, once, that the mode is going away.
+function Storefront:maybeShowDirectApiNotice()
+    -- A failure here must never stop Storefront from opening.
+    pcall(function()
+        if not GitHub.isDirectApiEnabled() then return end
+        if StorefrontSettings:readSetting("direct_api_notice_shown") == true then return end
+        StorefrontSettings:saveSetting("direct_api_notice_shown", true)
+        StorefrontSettings:flush()
+
+        local feedback_url = "https://github.com/ultimatejimmy/storefront.koplugin/discussions"
+        UIManager:scheduleIn(0.5, function()
+            local notice
+            notice = ConfirmBox:new{
+                text = string.format(_("Direct GitHub API mode will be removed in a future version. The Storefront catalog now updates every hour.\n\nIf you rely on Direct API mode, please tell us why:\n%s"), feedback_url),
+                ok_text = _("Switch to catalog"),
+                cancel_text = _("Keep for now"),
+                -- So the notice is still there after closing the QR code.
+                keep_dialog_open = true,
+                ok_callback = function()
+                    UIManager:close(notice)
+                    GitHub.setCatalogMode("static")
+                    require("storefront_net_catalog").fetchAndUpdateCacheAsync(nil, function()
+                        self:refreshCurrentBrowserTab()
+                    end, false)
+                end,
+                other_buttons = { { {
+                    text = _("Show QR code"),
+                    callback = function()
+                        local screen = require("device").screen
+                        local size = math.floor(math.min(screen:getWidth(), screen:getHeight()) * 0.8)
+                        UIManager:show(require("ui/widget/qrmessage"):new{
+                            text = feedback_url,
+                            width = size,
+                            height = size,
+                        })
+                    end,
+                } } },
+            }
+            UIManager:show(notice)
+        end)
     end)
 end
 

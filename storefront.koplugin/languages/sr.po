@@ -825,9 +825,17 @@ msgstr "Obrisano %d keširanih README datoteka; %d neuspešno."
 msgid "Deleted '%s'."
 msgstr "Избрисано '%s'."
 
-# en-hash: d76149b30a3ec56e39b839c43f7356e1
-msgid "Direct GitHub API"
-msgstr "Директан GitHub API"
+# en-hash: f054e6d3a522b6189fb17855c75eb2fd
+msgid "Direct GitHub API (deprecated)"
+msgstr "Директни GitHub API (застарело)"
+
+# en-hash: 434a92610a0a73cffac1a03be0099df3
+msgid "Direct GitHub API mode will be removed in a future version. The Storefront catalog now updates every hour.\n\nIf you rely on Direct API mode, please tell us why:\n%s"
+msgstr "Режим директног GitHub API-ја биће уклоњен у некој од наредних верзија. Storefront каталог се сада ажурира сваког сата.\n\nАко вам је овај режим потребан, реците нам зашто:\n%s"
+
+# en-hash: c64146a64fe5f1cb82b22d589753ed36
+msgid "Direct GitHub API mode will be removed in a future version. The Storefront catalog updates every hour."
+msgstr "Режим директног GitHub API-ја биће уклоњен у некој од наредних верзија. Storefront каталог се ажурира сваког сата."
 
 # en-hash: bcfaccebf745acfd5e75351095a5394a
 msgid "Disable"
@@ -904,6 +912,10 @@ msgstr "Опције преузимања — %s"
 # en-hash: 7d3fa636928d0df549cd855a7386d3af
 msgid "Download options — %s (%s)"
 msgstr "Opcije preuzimanja — %s (%s)"
+
+# en-hash: 5fa4cfa1a6f6266dad0f81b3fe890057
+msgid "Download verification failed. The file did not match the expected checksum."
+msgstr "Провера преузимања није успела. Датотека се не поклапа са очекиваним контролним збиром."
 
 # en-hash: e85285aa51f48a24767f5aad52bb0211
 msgid "Downloaded %d wallpapers (%d failed)."
@@ -1449,9 +1461,17 @@ msgstr "Неважећи читач архиве"
 msgid "Invalid extraction parameters"
 msgstr "Неважећи параметри распакивања"
 
+# en-hash: a85f373f79485ab7e0b1553c4310327a
+msgid "Invalid patch file name."
+msgstr "Неисправно име датотеке закрпе."
+
 # en-hash: e9de67466fdd1133ec97e3390e4474f0
 msgid "Invalid patch target filename."
 msgstr "Неважеће циљно име датотеке закрпе."
+
+# en-hash: ca4bb0fb393180c3c02f96665eef831e
+msgid "Invalid plugin archive."
+msgstr "Неисправна архива додатка."
 
 # en-hash: eccf3939b72861834197e6233af9d5d9
 msgid "Invalid selection."
@@ -1480,6 +1500,10 @@ msgstr "KOReader се прошли пут неочекивано затвори�
 # en-hash: d6abce445dbe1467dd4172f4933b419a
 msgid "KOReader closed unexpectedly last time."
 msgstr "KOReader се прошли пут неочекивано затворио."
+
+# en-hash: c8c81675e90dfd09fe7debb682b369a7
+msgid "Keep for now"
+msgstr "Задржи за сада"
 
 # en-hash: 6ae8e1a8a7c0ed909275ac9b2f85ab55
 msgid "Last Updated (Newest)"
@@ -2561,6 +2585,10 @@ msgstr "Deljenje u oblaku"
 msgid "Share via Cloud Shortcode…"
 msgstr "Podeli preko koda u oblaku…"
 
+# en-hash: f1ab56dad3c69f1cfd47f4826a2bcb90
+msgid "Show QR code"
+msgstr "Прикажи QR код"
+
 # en-hash: e07a73b7f6a6887a98684040bfebc396
 msgid "Show needs update"
 msgstr "Прикажи оне којима је потребно ажурирање"
@@ -2736,6 +2764,10 @@ msgstr "Slanje glasa..."
 # en-hash: df30b0a7f63ac7248425b965ff0c47b8
 msgid "Successfully updated %d item(s)."
 msgstr "Успешно ажурирано %d ставки."
+
+# en-hash: f94a124be947faa0d6268b8a81be20b0
+msgid "Switch to catalog"
+msgstr "Пређи на каталог"
 
 # en-hash: 5b0930e019a80668fb3a71f966038113
 msgid "Switch to installed patches"

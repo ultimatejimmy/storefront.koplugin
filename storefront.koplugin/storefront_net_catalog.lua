@@ -15,14 +15,6 @@ local function getHttpModule(url)
     return require("socket.http")
 end
 
-local ok_cfg, StorefrontConfig = pcall(require, "storefront_config")
-if not ok_cfg then
-    ok_cfg, StorefrontConfig = pcall(require, "storefront_configuration")
-end
-if not ok_cfg then
-    StorefrontConfig = {}
-end
-
 local CatalogClient = {}
 
 -- Cache files are written with full error checks, so a full disk leaves a missing
@@ -38,7 +30,6 @@ local DEFAULT_CATALOG_URL = "https://ultimatejimmy.github.io/storefront.koplugin
 local USER_AGENT = "Mozilla/5.0 (compatible; KOReader-Storefront/1.0)"
 
 local StorefrontSettings = require("storefront_settings")
-local CATALOG_URL_KEY = "catalog_url"
 local CATALOG_ETAG_KEY = "catalog_etag"
 
 -- In the catalog subprocess, ETags go to this table instead of settings: the child's
@@ -103,6 +94,13 @@ end
 function CatalogClient.clearStoredEtag()
     StorefrontSettings:delSetting(CATALOG_ETAG_KEY)
     StorefrontSettings:flush()
+end
+
+-- The catalog URL used to be overridable by hand-editing settings. Clear any
+-- leftover value so those devices go back to the official catalog.
+if StorefrontSettings:readSetting("catalog_url") ~= nil then
+    StorefrontSettings:delSetting("catalog_url")
+    CatalogClient.clearStoredEtag()
 end
 
 local DEFAULT_SCREENSAVER_CATALOG_URL = "https://ultimatejimmy.github.io/storefront-screensavers/screensavers.unified.lite.json"
@@ -250,25 +248,7 @@ function CatalogClient.setLastFetchedScreensavers(timestamp)
 end
 
 function CatalogClient.getCatalogUrl()
-    local saved = StorefrontSettings:readSetting(CATALOG_URL_KEY)
-    if type(saved) == "string" and saved ~= "" then
-        return saved
-    end
-    if StorefrontConfig.catalog_url and StorefrontConfig.catalog_url ~= "" then
-        return StorefrontConfig.catalog_url
-    end
     return DEFAULT_CATALOG_URL
-end
-
-function CatalogClient.setCatalogUrl(url)
-    url = url and url:gsub("^%s+", ""):gsub("%s+$", "") or ""
-    if url == "" or url == DEFAULT_CATALOG_URL then
-        StorefrontSettings:delSetting(CATALOG_URL_KEY)
-    else
-        StorefrontSettings:saveSetting(CATALOG_URL_KEY, url)
-    end
-    CatalogClient.clearStoredEtag()
-    StorefrontSettings:flush()
 end
 
 local function newTableSink(target)
@@ -385,7 +365,8 @@ end
 
 function CatalogClient.fetchCatalog(url_to_fetch)
     local urls_to_try = {}
-    local primary_url = url_to_fetch or CatalogClient.getCatalogUrl()
+    -- Only the official catalog and its official fallback are ever fetched.
+    local primary_url = (url_to_fetch == FALLBACK_CATALOG_URL) and FALLBACK_CATALOG_URL or DEFAULT_CATALOG_URL
     table.insert(urls_to_try, primary_url)
     if primary_url ~= FALLBACK_CATALOG_URL then
         table.insert(urls_to_try, FALLBACK_CATALOG_URL)
@@ -502,7 +483,8 @@ end
 
 function CatalogClient.fetchCatalogToFile(url_to_fetch, dest_path)
     local urls_to_try = {}
-    local primary_url = url_to_fetch or CatalogClient.getCatalogUrl()
+    -- Only the official catalog and its official fallback are ever fetched.
+    local primary_url = (url_to_fetch == FALLBACK_CATALOG_URL) and FALLBACK_CATALOG_URL or DEFAULT_CATALOG_URL
     table.insert(urls_to_try, primary_url)
     if primary_url ~= FALLBACK_CATALOG_URL then
         table.insert(urls_to_try, FALLBACK_CATALOG_URL)
@@ -1507,7 +1489,7 @@ function CatalogClient.fetchAndUpdateCacheAsync(url_to_fetch, callback, is_backg
     local ok_ffi, ffiutil = pcall(require, "ffi/util")
     if not ok_ffi then ok_ffi, ffiutil = pcall(require, "ffiutil") end
 
-    local target_url = url_to_fetch or CatalogClient.getCatalogUrl()
+    local target_url = CatalogClient.getCatalogUrl()
     local ss_target_url = DEFAULT_SCREENSAVER_CATALOG_URL
     logger.info("Storefront: starting background catalog fetch from", target_url, "and screensavers from", ss_target_url)
     if StorefrontLogger then

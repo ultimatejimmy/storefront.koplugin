@@ -286,5 +286,32 @@ class TestMonorepoReleaseFiltering(unittest.TestCase):
         self.assertEqual([r["tag_name"] for r in filtered], ["webapp/v2026.07.10.1"])
 
 
+class TestAssetDigests(unittest.TestCase):
+    def _parse(self, **asset_fields):
+        asset = {"name": "x.koplugin.zip", "browser_download_url": "https://example/x.zip"}
+        asset.update(asset_fields)
+        return build_catalog.parse_release_dict({"tag_name": "v1.0.0", "assets": [asset]})
+
+    def test_valid_digest_is_kept_lowercased(self):
+        release = self._parse(digest="SHA256:" + "A" * 64)
+        self.assertEqual(release["assets"][0]["digest"], "sha256:" + "a" * 64)
+
+    def test_missing_or_other_digest_is_omitted(self):
+        self.assertNotIn("digest", self._parse()["assets"][0])
+        self.assertNotIn("digest", self._parse(digest=None)["assets"][0])
+        self.assertNotIn("digest", self._parse(digest="md5:abc")["assets"][0])
+
+    def test_record_missing_digests(self):
+        missing = build_catalog.record_missing_digests
+        self.assertTrue(missing({"latest_release": {"assets": [{"name": "a.zip"}]}}))
+        self.assertTrue(missing({"latest_prerelease": {"assets": [{"name": "a.zip"}]}}))
+        self.assertFalse(missing({"latest_release": {"assets": [{"digest": "sha256:" + "a" * 64}]}}))
+        self.assertFalse(missing({"latest_release": {"assets": []}}))
+        self.assertFalse(missing({}))
+
+    def test_checked_release_without_digest_is_not_refetched(self):
+        self.assertFalse(build_catalog.record_missing_digests({"latest_release": self._parse()}))
+
+
 if __name__ == "__main__":
     unittest.main()

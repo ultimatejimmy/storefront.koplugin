@@ -633,15 +633,40 @@ package.loaded["socketutil"] = {
     reset_timeout = function() end,
 }
 package.loaded["ffi/archiver"] = {}
-package.loaded["ffi/sha2"] = {
-    sha1 = function(data)
-        -- Lightweight deterministic hash mock for tests
+-- LuaSocket isn't installed everywhere (CI runs plain Lua); stub what's missing.
+if not pcall(require, "socket.url") then
+    package.loaded["socket.url"] = {
+        escape = function(value) return value end,
+        unescape = function(value) return value end,
+        parse = function() return {} end,
+    }
+end
+-- Lightweight deterministic hash mock for tests. Like ffi/sha2, each function
+-- hashes a string, or with no argument returns an append function for streaming.
+local function mockHash(format)
+    return function(data)
         local h = 0
-        for i = 1, #data do
-            h = (h * 31 + string.byte(data, i)) % 4294967296
+        local function feed(s)
+            for i = 1, #s do
+                h = (h * 31 + string.byte(s, i)) % 4294967296
+            end
         end
-        return string.format("%040x", h)
-    end,
+        if data then
+            feed(data)
+            return string.format(format, h)
+        end
+        return function(chunk)
+            if chunk then
+                feed(chunk)
+                return
+            end
+            return string.format(format, h)
+        end
+    end
+end
+package.loaded["ffi/sha2"] = {
+    sha1 = mockHash("%040x"),
+    sha256 = mockHash("%064x"),
 }
 package.loaded["util"] = {
     trim = function(str) return str and str:gsub("^%s*(.-)%s*$", "%1") or "" end,

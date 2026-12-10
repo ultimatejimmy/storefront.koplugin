@@ -367,7 +367,12 @@ local function findMatchingAssetForUpdate(installed_asset_name, candidate_assets
 end
 
 
-local function downloadToFile(url, local_path)
+--- Downloads url to local_path.
+--- opts.expected: hash from storefront_verify (mismatch is only logged unless opts.enforce_hash)
+--- opts.max_bytes: published size of the file, if known
+--- Returns ok, err, sha256 of the file, whether it matched opts.expected.
+local function downloadToFile(url, local_path, opts)
+    opts = opts or {}
     if not url or url == "" then
         return false, _("Missing URL")
     end
@@ -388,11 +393,29 @@ local function downloadToFile(url, local_path)
         return false, err or "failed to open file for writing"
     end
 
+    -- Stop runaway downloads. The limit is generous so a file re-uploaded since
+    -- the catalog was built still fits.
+    local limit = 300 * 1024 * 1024
+    if tonumber(opts.max_bytes) and tonumber(opts.max_bytes) > 0 then
+        limit = tonumber(opts.max_bytes) * 2 + 10 * 1024 * 1024
+    end
+    local file_sink = socketutil.file_sink(file)
+    local received = 0
+    local function capped_sink(chunk, sink_err)
+        if chunk then
+            received = received + #chunk
+            if received > limit then
+                return nil, "download too large"
+            end
+        end
+        return file_sink(chunk, sink_err)
+    end
+
     socketutil:set_timeout(socketutil.FILE_BLOCK_TIMEOUT or 15, socketutil.FILE_TOTAL_TIMEOUT or 180)
     local request = {
         url = url,
         method = "GET",
-        sink = socketutil.file_sink(file),
+        sink = capped_sink,
         redirect = true,
         headers = {
             ["User-Agent"] = socketutil.USER_AGENT or "Mozilla/5.0 (compatible; KOReader-Storefront/1.0)",
@@ -422,6 +445,26 @@ local function downloadToFile(url, local_path)
         return false, status or ("HTTP " .. tostring(code))
     end
 
+    -- Check before the file is moved into place: patches download straight into
+    -- the live patches folder.
+    local Verify = require("storefront_verify")
+    local verified, sha256 = false, nil
+    if opts.expected then
+        local ok, check_status, actual = Verify.check(temp_path, opts.expected)
+        verified = ok
+        if opts.expected.kind == "sha256" then
+            sha256 = actual
+        end
+        if not ok then
+            logger.warn("Storefront: download failed hash check", url, check_status)
+            if opts.enforce_hash then
+                pcall(os.remove, temp_path)
+                return false, _("Download verification failed. The file did not match the expected checksum.")
+            end
+        end
+    end
+    sha256 = sha256 or Verify.hashFile(temp_path, "sha256")
+
     pcall(os.remove, local_path)
     local rename_ok = os.rename(temp_path, local_path)
     if not rename_ok then
@@ -436,13 +479,13 @@ local function downloadToFile(url, local_path)
             in_f:close()
             out_f:close()
             pcall(os.remove, temp_path)
-            return true, nil
+            return true, nil, sha256, verified
         end
         pcall(os.remove, temp_path)
         return false, _("Failed to save downloaded file")
     end
 
-    return true, nil
+    return true, nil, sha256, verified
 end
 
 local function extractReleaseNameFallback(repo)
@@ -622,6 +665,14 @@ end
 local function extractPluginToUserDir(reader, info, dest_root)
     if not reader or not info or not info.plugin_dirname then
         return false, _("Invalid extraction parameters")
+    end
+
+    -- Refuse the whole archive before writing anything if part of it could
+    -- escape the plugin folder.
+    local safe, reason = require("storefront_extract_guard").checkArchive(reader, info.plugin_dirname, info.prefix)
+    if not safe then
+        logger.warn("Storefront: refusing plugin archive:", reason)
+        return false, _("Invalid plugin archive.")
     end
 
     local target_dir = dest_root .. "/" .. info.plugin_dirname
@@ -1736,6 +1787,7 @@ function M:init(Storefront)
     end
 
     function Storefront:_installPluginFromRepoInternal(repo)
+        local download_result
         local is_repo_batch = (_G.G_storefront_batch_updating == true) or (self.pending_install_context and self.pending_install_context.is_batch)
 
         if (repo.kind or "plugin") ~= "plugin" then
@@ -1940,6 +1992,8 @@ function M:init(Storefront)
                     end
                 end
 
+                info.zip_sha256 = download_result and download_result.sha256
+                info.hash_verified = (download_result and download_result.verified) or false
                 self:handlePostInstall(info, repo)
                 if self.updates_menu then
                     self:updateUpdatesDialog()
@@ -1992,12 +2046,25 @@ function M:init(Storefront)
         Trapper:wrap(function()
             local stop_progress = startDownloadProgress(trap_widget, dl_msg, zip_path, nil)
             local completed, res = Trapper:dismissableRunInSubprocess(function()
-                local dl_ok, dl_err = downloadToFile(url, zip_path)
+                -- If the URL is one of the release's assets, its hash and size are known.
+                local release_asset
+                if type(release) == "table" and type(release.assets) == "table" then
+                    for _, a in ipairs(release.assets) do
+                        if a.browser_download_url == url then
+                            release_asset = a
+                            break
+                        end
+                    end
+                end
+                local dl_ok, dl_err, dl_sha, dl_verified = downloadToFile(url, zip_path, {
+                    expected = require("storefront_verify").fromAsset(release_asset),
+                    max_bytes = release_asset and release_asset.size,
+                })
                 local head_sha
                 if dl_ok and is_default_branch_fallback then
                     head_sha = extractGitHubZipCommitSha(zip_path) or GitHub.fetchBranchSHA(owner, repo.name, branch)
                 end
-                return { ok = dl_ok, err = dl_err, head_sha = head_sha }
+                return { ok = dl_ok, err = dl_err, head_sha = head_sha, sha256 = dl_sha, verified = dl_verified }
             end, trap_widget)
             stop_progress()
 
@@ -2017,11 +2084,13 @@ function M:init(Storefront)
                 end
                 return
             end
+            download_result = res
             doInstall(res and res.ok, res and res.err, res and res.head_sha)
         end)
     end
 
     function Storefront:installPluginFromReleaseAsset(repo, release, asset)
+        local download_result
         local is_batch = (_G.G_storefront_batch_updating == true) or (self.pending_install_context and self.pending_install_context.is_batch == true)
 
         if not repo or not asset or not asset.browser_download_url then
@@ -2170,6 +2239,8 @@ function M:init(Storefront)
                     self:showRestartConfirmation(msg)
                 end
 
+                info.zip_sha256 = download_result and download_result.sha256
+                info.hash_verified = (download_result and download_result.verified) or false
                 self:handlePostInstall(info, repo)
                 if self.updates_menu then
                     self:updateUpdatesDialog()
@@ -2222,8 +2293,11 @@ function M:init(Storefront)
         Trapper:wrap(function()
             local stop_progress = startDownloadProgress(trap_widget, dl_msg, zip_path, asset.size)
             local completed, res = Trapper:dismissableRunInSubprocess(function()
-                local dl_ok, dl_err = downloadToFile(asset.browser_download_url, zip_path)
-                return { ok = dl_ok, err = dl_err }
+                local dl_ok, dl_err, dl_sha, dl_verified = downloadToFile(asset.browser_download_url, zip_path, {
+                    expected = require("storefront_verify").fromAsset(asset),
+                    max_bytes = asset.size,
+                })
+                return { ok = dl_ok, err = dl_err, sha256 = dl_sha, verified = dl_verified }
             end, trap_widget)
             stop_progress()
 
@@ -2243,11 +2317,13 @@ function M:init(Storefront)
                 end
                 return
             end
+            download_result = res
             doInstall(res and res.ok, res and res.err)
         end)
     end
 
     function Storefront:installPluginFromBranch(repo, branch_name)
+        local download_result
         if not repo then return end
         branch_name = branch_name or repo.default_branch or (repo.data and repo.data.default_branch) or "main"
 
@@ -2407,6 +2483,8 @@ function M:init(Storefront)
                         self:showRestartConfirmation(msg)
                     end
 
+                    info.zip_sha256 = download_result and download_result.sha256
+                    info.hash_verified = (download_result and download_result.verified) or false
                     self:handlePostInstall(info, repo)
                     if self.updates_menu then
                         self:updateUpdatesDialog()
@@ -2446,12 +2524,13 @@ function M:init(Storefront)
             Trapper:wrap(function()
                 local stop_progress = startDownloadProgress(trap_widget, dl_msg, zip_path, nil)
                 local completed, res = Trapper:dismissableRunInSubprocess(function()
-                    local dl_ok, dl_err = downloadToFile(url, zip_path)
+                    -- Branch archives have no published hash.
+                    local dl_ok, dl_err, dl_sha = downloadToFile(url, zip_path)
                     local head_sha
                     if dl_ok then
                         head_sha = extractGitHubZipCommitSha(zip_path) or GitHub.fetchBranchSHA(owner, repo_name, branch_name)
                     end
-                    return { ok = dl_ok, err = dl_err, head_sha = head_sha }
+                    return { ok = dl_ok, err = dl_err, head_sha = head_sha, sha256 = dl_sha }
                 end, trap_widget)
                 stop_progress()
 
@@ -2471,6 +2550,7 @@ function M:init(Storefront)
                     end
                     return
                 end
+                download_result = res
                 doInstall(res and res.ok, res and res.err, res and res.head_sha)
             end)
         end)

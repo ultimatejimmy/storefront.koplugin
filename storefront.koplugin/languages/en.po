@@ -620,8 +620,14 @@ msgstr "Deleted %d cached README file(s); %d failed."
 msgid "Deleted '%s'."
 msgstr "Deleted '%s'."
 
-msgid "Direct GitHub API"
-msgstr "Direct GitHub API"
+msgid "Direct GitHub API (deprecated)"
+msgstr "Direct GitHub API (deprecated)"
+
+msgid "Direct GitHub API mode will be removed in a future version. The Storefront catalog now updates every hour.\n\nIf you rely on Direct API mode, please tell us why:\n%s"
+msgstr "Direct GitHub API mode will be removed in a future version. The Storefront catalog now updates every hour.\n\nIf you rely on Direct API mode, please tell us why:\n%s"
+
+msgid "Direct GitHub API mode will be removed in a future version. The Storefront catalog updates every hour."
+msgstr "Direct GitHub API mode will be removed in a future version. The Storefront catalog updates every hour."
 
 msgid "Disable"
 msgstr "Disable"
@@ -679,6 +685,9 @@ msgstr "Download options — %s"
 
 msgid "Download options — %s (%s)"
 msgstr "Download options — %s (%s)"
+
+msgid "Download verification failed. The file did not match the expected checksum."
+msgstr "Download verification failed. The file did not match the expected checksum."
 
 msgid "Downloaded %d wallpapers (%d failed)."
 msgstr "Downloaded %d wallpapers (%d failed)."
@@ -1088,8 +1097,14 @@ msgstr "Invalid archive reader"
 msgid "Invalid extraction parameters"
 msgstr "Invalid extraction parameters"
 
+msgid "Invalid patch file name."
+msgstr "Invalid patch file name."
+
 msgid "Invalid patch target filename."
 msgstr "Invalid patch target filename."
+
+msgid "Invalid plugin archive."
+msgstr "Invalid plugin archive."
 
 msgid "Invalid selection."
 msgstr "Invalid selection."
@@ -1111,6 +1126,9 @@ msgstr "KOReader closed unexpectedly last time, while memory was low (%d MB free
 
 msgid "KOReader closed unexpectedly last time."
 msgstr "KOReader closed unexpectedly last time."
+
+msgid "Keep for now"
+msgstr "Keep for now"
 
 msgid "Last Updated (Newest)"
 msgstr "Last Updated (Newest)"
@@ -1922,6 +1940,9 @@ msgstr "Share Cloud"
 msgid "Share via Cloud Shortcode…"
 msgstr "Share via Cloud Shortcode…"
 
+msgid "Show QR code"
+msgstr "Show QR code"
+
 msgid "Show needs update"
 msgstr "Show needs update"
 
@@ -2053,6 +2074,9 @@ msgstr "Submitting vote..."
 
 msgid "Successfully updated %d item(s)."
 msgstr "Successfully updated %d item(s)."
+
+msgid "Switch to catalog"
+msgstr "Switch to catalog"
 
 msgid "Switch to installed patches"
 msgstr "Switch to installed patches"

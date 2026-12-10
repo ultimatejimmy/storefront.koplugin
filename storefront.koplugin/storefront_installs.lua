@@ -203,6 +203,8 @@ local function isRecordEqual(a, b)
        and a.repo_id == b.repo_id
        and a.branch == b.branch
        and a.sha == b.sha
+       and a.zip_sha256 == b.zip_sha256
+       and a.hash_verified == b.hash_verified
        and a.path == b.path
        and a.filename == b.filename
        and a.is_auto_matched == b.is_auto_matched
