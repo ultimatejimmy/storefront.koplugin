@@ -334,18 +334,6 @@ function SearchNet:init(Storefront)
                                 end
                             end
                         end
-                        if s_count == 0 and StorefrontScreensavers.fetchCatalog then
-                            pcall(function()
-                                StorefrontScreensavers.fetchCatalog(function(s_ok, s_catalog)
-                                    if s_ok and type(s_catalog) == "table" then
-                                        s_count = #s_catalog
-                                        if sf then
-                                            sf.screensavers_cache = s_catalog
-                                        end
-                                    end
-                                end)
-                            end)
-                        end
                     end
 
                     if s_count > 0 then

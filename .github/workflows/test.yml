@@ -37,3 +37,7 @@ jobs:
       - name: Run Test Suite
         run: |
           lua tests/test_storefront.lua
+
+      - name: Run Offline Responsiveness Regression Tests
+        run: |
+          lua tests/storefront_offline_responsiveness_test.lua

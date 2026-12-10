@@ -221,6 +221,13 @@ function Run-Workflow {
         Write-Host "Memory Conductor Tests FAILED." -ForegroundColor Red
         return $false
     }
+    Write-Host "Running Offline UI Responsiveness regression tests..."
+    $OfflineTestCmd = "cd $AppDir && LUA_PATH='{0}/?.lua;./?.lua;./?/init.lua;frontend/?.lua;frontend/?/init.lua;libs/?.lua;common/?.lua;common/?/init.lua;;' ./luajit {0}/tests/storefront_offline_responsiveness_test.lua" -f $WSLDest
+    wsl bash -c `"$OfflineTestCmd`"
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "Offline UI Responsiveness Tests FAILED." -ForegroundColor Red
+        return $false
+    }
     Write-Host "Running Disk-Full Write Safety unit tests..."
     $DiskFullTestCmd = "cd $AppDir && LUA_PATH='{0}/?.lua;./?.lua;./?/init.lua;frontend/?.lua;frontend/?/init.lua;libs/?.lua;common/?.lua;common/?/init.lua;;' ./luajit {0}/tests/storefront_disk_full_test.lua" -f $WSLDest
     wsl bash -c `"$DiskFullTestCmd`"

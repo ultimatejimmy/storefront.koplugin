@@ -9944,7 +9944,9 @@ function Storefront:browserRefresh()
         self.screensavers_cache = nil
         self._filtered_screensavers_cache = nil
     end
-    NetworkMgr:runWhenOnline(function()
+    -- runWhenOnline() performs a blocking DNS lookup before starting the
+    -- worker. A connected worker can report Internet failure asynchronously.
+    NetworkMgr:runWhenConnected(function()
         self:refreshCache(kind, function(ok)
             self:softRefreshCurrentBrowserView()
         end)
@@ -10048,16 +10050,16 @@ function Storefront:maybeCheckCatalogBackground()
         return
     end
 
-    local is_online = false
-    if type(NetworkMgr.isOnline) == "function" then
-        is_online = NetworkMgr:isOnline()
+    -- isOnline() performs a blocking DNS lookup. The worker can report an
+    -- unreachable network asynchronously without freezing KOReader's UI.
+    local is_connected = false
+    if type(NetworkMgr.isConnected) == "function" then
+        is_connected = NetworkMgr:isConnected() == true
     elseif type(NetworkMgr.isWifiOn) == "function" then
-        is_online = NetworkMgr:isWifiOn()
-    elseif type(NetworkMgr.isConnected) == "function" then
-        is_online = NetworkMgr:isConnected()
+        is_connected = NetworkMgr:isWifiOn() == true
     end
 
-    if not is_online then
+    if not is_connected then
         return
     end
 
@@ -11910,16 +11912,15 @@ function Storefront:init()
         if not (ok_net and NetworkMgr) then return end
 
         -- Silently check connectivity without prompting
-        local is_online = false
-        if type(NetworkMgr.isOnline) == "function" then
-            is_online = NetworkMgr:isOnline()
+        -- Do not run isOnline() here: its DNS probe blocks the UI thread.
+        local is_connected = false
+        if type(NetworkMgr.isConnected) == "function" then
+            is_connected = NetworkMgr:isConnected() == true
         elseif type(NetworkMgr.isWifiOn) == "function" then
-            is_online = NetworkMgr:isWifiOn()
-        elseif type(NetworkMgr.isConnected) == "function" then
-            is_online = NetworkMgr:isConnected()
+            is_connected = NetworkMgr:isWifiOn() == true
         end
-        if not is_online then
-            logger.info("Storefront init: skipping background catalog update — not online")
+        if not is_connected then
+            logger.info("Storefront init: skipping background catalog update — not connected")
             return
         end
 

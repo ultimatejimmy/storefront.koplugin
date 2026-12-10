@@ -1545,117 +1545,8 @@ function CatalogClient.fetchAndUpdateCacheAsync(url_to_fetch, callback, is_backg
     os.remove(staging_previews_bundle)
 
     if not (ok_ffi and ffiutil and ffiutil.runInSubProcess) then
-        logger.warn("Storefront: ffiutil.runInSubProcess unavailable, falling back to sync catalog fetch")
-        local ok_dl, catalog_data_or_err = pcall(function() return CatalogClient.fetchCatalog(target_url) end)
-        local ok_ss, ss_data_or_err = pcall(function() return CatalogClient.fetchScreensaverCatalog() end)
-
-        local main_not_mod = (ok_dl and catalog_data_or_err == "not_modified")
-        local ss_not_mod = (ok_ss and ss_data_or_err == "not_modified")
-
-        if main_not_mod and ss_not_mod then
-            CatalogClient.setLastFetchedScreensavers(os.time())
-            local ok_c, Cache = pcall(require, "storefront_cache")
-            if ok_c and Cache and Cache.touchLastFetched then
-                Cache.touchLastFetched(os.time())
-            end
-            logger.info("Storefront: catalog unchanged (HTTP 304 Not Modified)")
-            if StorefrontLogger then StorefrontLogger.info("Storefront: catalog unchanged (HTTP 304 Not Modified)") end
-            if callback then callback(true, "not_modified") end
-            return
-        end
-
-        local updated = false
-        if ok_dl and catalog_data_or_err ~= "not_modified" and catalog_data_or_err then
-            local ok_update, err_update = CatalogClient.updateCacheFromCatalog(catalog_data_or_err)
-            if ok_update then updated = true end
-        end
-
-        if ok_ss and ss_data_or_err ~= "not_modified" and type(ss_data_or_err) == "table" and #ss_data_or_err > 0 then
-            local ser_ss_ok, ser_ss = pcall(json.encode, ss_data_or_err)
-            if ser_ss_ok and ser_ss then
-                local ok_wss, err_wss = writeAtomic(final_screensavers_file, ser_ss)
-                if ok_wss then
-                    updated = true
-                    CatalogClient.setLastFetchedScreensavers(os.time())
-                    pcall(function()
-                        local ok_ss_ui, StorefrontScreensavers = pcall(require, "storefront_screensavers_ui")
-                        if ok_ss_ui and StorefrontScreensavers and StorefrontScreensavers.invalidateMemCache then
-                            StorefrontScreensavers.invalidateMemCache()
-                        end
-                    end)
-                else
-                    logger.warn("Storefront: failed to write screensavers catalog:", err_wss)
-                end
-            end
-        end
-
-        -- Sync-fetch ReaderBackdrop catalog
-        local rb_not_mod = false
-        pcall(function()
-            local ok_rb, rb_status = CatalogClient.fetchReaderBackdropCatalogToFile(final_rb_file)
-            if ok_rb and rb_status == "updated" then
-                updated = true
-                CatalogClient.setLastFetchedScreensavers(os.time())
-                pcall(function()
-                    local ok_ss_ui, StorefrontScreensavers = pcall(require, "storefront_screensavers_ui")
-                    if ok_ss_ui and StorefrontScreensavers and StorefrontScreensavers.invalidateMemCache then
-                        StorefrontScreensavers.invalidateMemCache()
-                    end
-                end)
-                if StorefrontLogger then StorefrontLogger.info("Storefront: ReaderBackdrop catalog synced (sync fallback)") end
-            elseif ok_rb and rb_status == "not_modified" then
-                rb_not_mod = true
-            end
-        end)
-
-        -- Sync-fetch fonts catalog and previews bundle
-        local fonts_not_mod = false
-        local fp_not_mod = false
-        pcall(function()
-            local ok_f, f_status = CatalogClient.fetchFontsCatalogToFile(staging_raw_fonts)
-            if ok_f and f_status == "updated" then
-                local ff_raw = io.open(staging_raw_fonts, "rb")
-                if ff_raw then
-                    local f_content = ff_raw:read("*all")
-                    ff_raw:close()
-                    os.remove(staging_raw_fonts)
-                    local ok_dec_f, parsed_f = pcall(json.decode, f_content)
-                    local fonts_arr = ok_dec_f and type(parsed_f) == "table" and (parsed_f.fonts or parsed_f.repos or (#parsed_f > 0 and parsed_f or nil))
-                    if type(fonts_arr) == "table" and #fonts_arr > 0 and CatalogClient.processFontsDataToStaging(fonts_arr, staging_fonts_file, os.time()) then
-                        os.remove(final_fonts_file)
-                        if os.rename(staging_fonts_file, final_fonts_file) then
-                            updated = true
-                            _has_dedicated_fonts_cache = true
-                            Cache.invalidate()
-                        end
-                    end
-                end
-            elseif ok_f and f_status == "not_modified" then
-                fonts_not_mod = true
-            end
-            os.remove(staging_raw_fonts)
-
-            local ok_fp, fp_status = CatalogClient.fetchFontPreviewsBundleToFile(staging_previews_bundle)
-            if ok_fp and fp_status == "updated" then
-                if CatalogClient.extractFontPreviewsArchive(staging_previews_bundle, DataStorage:getDataDir() .. "/cache/Storefront/font_previews") then
-                    updated = true
-                    local ok_sli, StorefrontListItem = pcall(require, "storefront_list_item")
-                    if ok_sli and StorefrontListItem and StorefrontListItem.clearFontFacePathCache then
-                        StorefrontListItem.clearFontFacePathCache()
-                    end
-                end
-                os.remove(staging_previews_bundle)
-            elseif ok_fp and fp_status == "not_modified" then
-                fp_not_mod = true
-            end
-        end)
-
-        if updated or main_not_mod or ss_not_mod or rb_not_mod or fonts_not_mod or fp_not_mod then
-            if callback then callback(true, updated and "updated" or "not_modified") end
-        else
-            local err_str = type(catalog_data_or_err) == "string" and catalog_data_or_err or tostring(catalog_data_or_err)
-            if callback then callback(false, "Sync catalog fetch failed: " .. err_str) end
-        end
+        logger.warn("Storefront: ffiutil.runInSubProcess unavailable, skipping catalog fetch to avoid blocking the UI thread")
+        if callback then callback(false, "Subprocess unavailable") end
         return
     end
 
@@ -1686,18 +1577,24 @@ function CatalogClient.fetchAndUpdateCacheAsync(url_to_fetch, callback, is_backg
 
             local used_bundled = false
             if not ok_dl and not main_not_mod then
-                logger.warn("Storefront: remote catalog download failed (" .. tostring(dl_status_or_err) .. "), attempting fallback to bundled catalog")
-                local bundled_path = CatalogClient.getBundledCatalogPath()
-                if bundled_path then
-                    local bf = io.open(bundled_path, "rb")
-                    if bf then
-                        if writeChecked(staging_raw_catalog, bf:read("*all"), "wb") then
-                            ok_dl = true
-                            dl_status_or_err = "updated"
-                            used_bundled = true
+                local has_cached_catalog = (Cache.countRepos("plugin") or 0) > 0
+                    or (Cache.countRepos("patch") or 0) > 0
+                if has_cached_catalog then
+                    logger.warn("Storefront: remote catalog download failed (" .. tostring(dl_status_or_err) .. "), preserving populated catalog cache")
+                else
+                    logger.warn("Storefront: remote catalog download failed (" .. tostring(dl_status_or_err) .. "), attempting fallback to bundled catalog")
+                    local bundled_path = CatalogClient.getBundledCatalogPath()
+                    if bundled_path then
+                        local bf = io.open(bundled_path, "rb")
+                        if bf then
+                            if writeChecked(staging_raw_catalog, bf:read("*all"), "wb") then
+                                ok_dl = true
+                                dl_status_or_err = "updated"
+                                used_bundled = true
+                            end
+                            bf:close()
+                            collectgarbage("collect")
                         end
-                        bf:close()
-                        collectgarbage("collect")
                     end
                 end
             end
