@@ -263,12 +263,15 @@ local function runBundledFallback(has_cached_plugins)
     assert(made_dir == 0 or made_dir == true, "could not create cache test directory")
 
     local oldCount = Cache.countRepos
+    local oldPeek = Cache.peekCount
     local oldBundledPath = CatalogClient.getBundledCatalogPath
     local bundled_reads = 0
-    Cache.countRepos = function(kind)
+    local cache_count = function(kind)
         if kind == "plugin" then return has_cached_plugins and 100 or 0 end
         return 0
     end
+    Cache.countRepos = cache_count
+    Cache.peekCount = cache_count
     CatalogClient.getBundledCatalogPath = function()
         bundled_reads = bundled_reads + 1
         return nil
@@ -283,6 +286,7 @@ local function runBundledFallback(has_cached_plugins)
     scheduled[1]()
 
     Cache.countRepos = oldCount
+    Cache.peekCount = oldPeek
     CatalogClient.getBundledCatalogPath = oldBundledPath
     local cleaned = os.execute("rm -rf " .. cache_root)
     assert(cleaned == 0 or cleaned == true, "could not remove cache test directory")
@@ -298,7 +302,8 @@ end
 
 do
     local bundled_reads = runBundledFallback(false)
-    check("Empty cache keeps the bundled first-run fallback", bundled_reads, 1)
+    check("Empty cache keeps the bundled first-run fallback", bundled_reads == 1,
+        string.format("bundled_reads=%d", bundled_reads))
 end
 
 print(string.format("Offline responsiveness failures: %d", failures))

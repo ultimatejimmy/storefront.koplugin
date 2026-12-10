@@ -11980,8 +11980,8 @@ function Storefront:init()
                     else
                         logger.warn("Storefront init: background catalog update failed: " .. tostring(status_or_err))
                         StorefrontLogger.warn("Storefront init: background catalog update failed: " .. tostring(status_or_err))
-                        if Cache.countRepos("plugin") == 0 then
-                            logger.info("Storefront init: catalog cache empty after fetch error, loading bundled catalog fallback")
+                        if Cache.hasAnyMissing and Cache.hasAnyMissing() then
+                            logger.info("Storefront init: catalog cache incomplete after fetch error, filling missing categories from bundled catalog")
                             CatalogClient.loadBundledCatalog()
                             if Storefront.instance and Storefront.instance.browser_menu then
                                 Storefront.instance:reopenBrowser()
@@ -12015,7 +12015,7 @@ function Storefront:init()
                                     else
                                         logger.warn("Storefront init: background catalog update retry failed: " .. tostring(retry_status_or_err))
                                         if StorefrontLogger then StorefrontLogger.warn("Storefront init: background catalog update retry failed: " .. tostring(retry_status_or_err)) end
-                                        if Cache.countRepos("plugin") == 0 then
+                                        if Cache.hasAnyMissing and Cache.hasAnyMissing() then
                                             CatalogClient.loadBundledCatalog()
                                         end
                                     end

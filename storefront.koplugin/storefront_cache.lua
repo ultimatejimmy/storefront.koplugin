@@ -10,7 +10,11 @@ local DB_DIRECTORY = ffiUtil.joinPath(DataStorage:getDataDir(), "cache/Storefron
 local PLUGINS_FILE = ffiUtil.joinPath(DB_DIRECTORY, "storefront_plugins.json")
 local PATCHES_FILE = ffiUtil.joinPath(DB_DIRECTORY, "storefront_patches.json")
 local FONTS_FILE = ffiUtil.joinPath(DB_DIRECTORY, "storefront_fonts.json")
-
+local CACHE_FILES = {
+    plugin = PLUGINS_FILE,
+    patch = PATCHES_FILE,
+    font = FONTS_FILE,
+}
 local _loaded = false
 local _data = {
     plugin = { fetched_at = 0, repos = {} },
@@ -172,7 +176,11 @@ function Cache.init()
         logger.info("Storefront cache incomplete (plugins:", tostring(has_plugins), "patches:", tostring(has_patches), "fonts:", tostring(has_fonts), "), seeding from bundled catalog...")
         local ok_cat, CatalogClient = pcall(require, "storefront_net_catalog")
         if ok_cat and CatalogClient and CatalogClient.loadBundledCatalog then
-            CatalogClient.loadBundledCatalog()
+            CatalogClient.loadBundledCatalog({
+                plugin = has_plugins,
+                patch = has_patches,
+                font = has_fonts,
+            })
             plugins_data = readJsonFile(PLUGINS_FILE)
             if plugins_data then _data.plugin = plugins_data end
             patches_data = readJsonFile(PATCHES_FILE)
@@ -191,6 +199,26 @@ function Cache.init()
         end
     end
 end
+function Cache.peekCount(kind)
+    kind = kind or "plugin"
+    if _loaded and _data[kind] and type(_data[kind].repos) == "table" then
+        return #_data[kind].repos
+    end
+    local path = CACHE_FILES[kind]
+    if not path then return 0 end
+    local data = readJsonFile(path)
+    return data and type(data.repos) == "table" and #data.repos or 0
+end
+function Cache.hasAnyMissing()
+    for _, kind in ipairs({ "plugin", "patch", "font" }) do
+        if Cache.peekCount(kind) == 0 then
+            return true
+        end
+    end
+    return false
+end
+
+
 
 function Cache.purgeMem()
     _data = {

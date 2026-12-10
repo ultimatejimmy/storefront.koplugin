@@ -100,7 +100,7 @@ end
 
 local G_fonts_map_cache = nil   -- flat {name -> true} map used by getInstalledFontsMap
 local G_fonts_list_cache = nil  -- { generation=N, fonts={...} } used by listInstalledFonts
-
+local font_sync_in_progress = false
 local function invalidateInstalledFontsCache()
     G_fonts_map_cache = nil
     G_fonts_list_cache = nil
@@ -742,7 +742,7 @@ function M:init(Storefront)
     Storefront.invalidateInstalledFontsCache = function(sf) return invalidateInstalledFontsCache() end
 
     function Storefront:syncPendingFontDownloads()
-        if not isNetworkOnline() then
+        if not isNetworkOnline() or font_sync_in_progress then
             return
         end
 
@@ -821,102 +821,122 @@ function M:init(Storefront)
             end
         end
 
-        local synced_count = 0
-        for _, rec in ipairs(pending) do
-            local font_name = rec.font_name or rec.repo or ""
-            local download_url = rec.download_url
-            if font_name ~= "" and download_url then
-                local font_target_dir = fonts_root .. "/" .. font_name
-                if lfs.attributes(font_target_dir, "mode") ~= "directory" then
-                    lfs.mkdir(font_target_dir)
-                end
+        local Trapper = require("ui/trapper")
+        font_sync_in_progress = true
+        Trapper:wrap(function()
+            local ok_queue, queue_err = xpcall(function()
+                local synced_count = 0
+            for _, rec in ipairs(pending) do
+                local font_name = rec.font_name or rec.repo or ""
+                local download_url = rec.download_url
+                if font_name ~= "" and download_url then
+                    local font_target_dir = fonts_root .. "/" .. font_name
+                    if lfs.attributes(font_target_dir, "mode") ~= "directory" then
+                        lfs.mkdir(font_target_dir)
+                    end
 
-                local tmp_path = DataStorage:getDataDir() .. "/cache/Storefront/" .. font_name .. "_download.tmp"
-                util.makePath(DataStorage:getDataDir() .. "/cache/Storefront")
+                    local tmp_path = DataStorage:getDataDir() .. "/cache/Storefront/" .. font_name .. "_download.tmp"
+                    util.makePath(DataStorage:getDataDir() .. "/cache/Storefront")
 
-                rec.last_attempt_ts = os.time()
-                if downloadFileToPath(download_url, tmp_path) then
-                    local is_zip = download_url:match("%.zip$") or download_url:match("%.zip%?")
-                    local extracted_count = 0
+                    local completed, downloaded = Trapper:dismissableRunInSubprocess(function()
+                        return downloadFileToPath(download_url, tmp_path)
+                    end, false)
 
-                    if is_zip then
-                        local ok_arch, Archiver = pcall(require, "ffi/archiver")
-                        if ok_arch and Archiver and Archiver.Reader then
-                            pcall(function()
-                                local reader = Archiver.Reader:new()
-                                if reader and reader:open(tmp_path) then
-                                    for entry in reader:iterate() do
-                                        if entry.mode == "file" then
-                                            local f_name = entry.path:match("([^/]+)$") or entry.path
-                                            if f_name:match("%.ttf$") or f_name:match("%.otf$") then
-                                                local dst_sub = font_target_dir .. "/" .. f_name
-                                                local dst_flat = fonts_root .. "/" .. f_name
-                                                local parent = dst_sub:match("^(.*)/")
-                                                if parent and parent ~= "" then util.makePath(parent) end
-                                                if reader:extractToPath(entry.path, dst_sub) then
-                                                    copySingleFile(dst_sub, dst_flat)
-                                                    copyToAllTargets(dst_sub, f_name, font_name)
-                                                    extracted_count = extracted_count + 1
+                    if not completed then
+                        break
+                    end
+
+                    if completed then
+                        rec.last_attempt_ts = os.time()
+                        if downloaded then
+                            local is_zip = download_url:match("%.zip$") or download_url:match("%.zip%?")
+                            local extracted_count = 0
+
+                            if is_zip then
+                                local ok_arch, Archiver = pcall(require, "ffi/archiver")
+                                if ok_arch and Archiver and Archiver.Reader then
+                                    pcall(function()
+                                        local reader = Archiver.Reader:new()
+                                        if reader and reader:open(tmp_path) then
+                                            for entry in reader:iterate() do
+                                                if entry.mode == "file" then
+                                                    local f_name = entry.path:match("([^/]+)$") or entry.path
+                                                    if f_name:match("%.ttf$") or f_name:match("%.otf$") then
+                                                        local dst_sub = font_target_dir .. "/" .. f_name
+                                                        local dst_flat = fonts_root .. "/" .. f_name
+                                                        local parent = dst_sub:match("^(.*)/")
+                                                        if parent and parent ~= "" then util.makePath(parent) end
+                                                        if reader:extractToPath(entry.path, dst_sub) then
+                                                            copySingleFile(dst_sub, dst_flat)
+                                                            copyToAllTargets(dst_sub, f_name, font_name)
+                                                            extracted_count = extracted_count + 1
+                                                        end
+                                                    end
                                                 end
+                                            end
+                                            reader:close()
+                                        end
+                                    end)
+                                    if extracted_count == 0 and lfs.attributes(font_target_dir, "mode") == "directory" then
+                                        for f in lfs.dir(font_target_dir) do
+                                            if f:match("%.ttf$") or f:match("%.otf$") then
+                                                extracted_count = extracted_count + 1
                                             end
                                         end
                                     end
-                                    reader:close()
                                 end
-                            end)
-                            if extracted_count == 0 and lfs.attributes(font_target_dir, "mode") == "directory" then
-                                for f in lfs.dir(font_target_dir) do
-                                    if f:match("%.ttf$") or f:match("%.otf$") then
-                                        extracted_count = extracted_count + 1
-                                    end
-                                end
+                            else
+                                local ext = download_url:match("%.([^%.%?]+)$") or "ttf"
+                                local dst_name = font_name:gsub("%s+", "_") .. "-Regular." .. ext
+                                local dst_sub = font_target_dir .. "/" .. dst_name
+                                copySingleFile(tmp_path, dst_sub)
+                                copyToAllTargets(dst_sub, dst_name, font_name)
+                                extracted_count = 1
                             end
+
+                            os.remove(tmp_path)
+
+                            if extracted_count > 0 then
+                                rec.pending_download = false
+                                rec.full_installed = true
+                                rec.failed_attempts = 0
+                                rec.download_error = nil
+                                rec.updated_at = os.time()
+                                InstallStore.upsertFont(font_name, rec)
+                                synced_count = synced_count + 1
+                            end
+                        else
+                            rec.failed_attempts = (rec.failed_attempts or 0) + 1
+                            if rec.failed_attempts >= 3 then
+                                rec.pending_download = false
+                                rec.download_error = "HTTP download failed after 3 attempts"
+                                StorefrontLogger.warn(string.format("Font download for %s reached 3 failed attempts; disabling retry.", font_name))
+                            else
+                                StorefrontLogger.info(string.format("Font download for %s failed (attempt %d/3); will retry in 1 hour.", font_name, rec.failed_attempts))
+                            end
+                            InstallStore.upsertFont(font_name, rec)
                         end
-                    else
-                        local ext = download_url:match("%.([^%.%?]+)$") or "ttf"
-                        local dst_name = font_name:gsub("%s+", "_") .. "-Regular." .. ext
-                        local dst_sub = font_target_dir .. "/" .. dst_name
-                        copySingleFile(tmp_path, dst_sub)
-                        copyToAllTargets(dst_sub, dst_name, font_name)
-                        extracted_count = 1
                     end
-
-                    os.remove(tmp_path)
-
-                    if extracted_count > 0 then
-                        rec.pending_download = false
-                        rec.full_installed = true
-                        rec.failed_attempts = 0
-                        rec.download_error = nil
-                        rec.updated_at = os.time()
-                        InstallStore.upsertFont(font_name, rec)
-                        synced_count = synced_count + 1
-                    end
-                else
-                    rec.failed_attempts = (rec.failed_attempts or 0) + 1
-                    if rec.failed_attempts >= 3 then
-                        rec.pending_download = false
-                        rec.download_error = "HTTP download failed after 3 attempts"
-                        StorefrontLogger.warn(string.format("Font download for %s reached 3 failed attempts; disabling retry.", font_name))
-                    else
-                        StorefrontLogger.info(string.format("Font download for %s failed (attempt %d/3); will retry in 1 hour.", font_name, rec.failed_attempts))
-                    end
-                    InstallStore.upsertFont(font_name, rec)
                 end
             end
-        end
 
-        if synced_count > 0 then
-            purgeFontCacheFiles()
-            invalidateInstalledFontsCache()
-            pcall(function()
-                local ok_sli, StorefrontListItem = pcall(require, "storefront_list_item")
-                if ok_sli and StorefrontListItem and StorefrontListItem.clearFontFacePathCache then
-                    StorefrontListItem.clearFontFacePathCache()
-                end
-            end)
-            StorefrontLogger.info(string.format("Synced %d pending font downloads in background", synced_count))
+            if synced_count > 0 then
+                purgeFontCacheFiles()
+                invalidateInstalledFontsCache()
+                pcall(function()
+                    local ok_sli, StorefrontListItem = pcall(require, "storefront_list_item")
+                    if ok_sli and StorefrontListItem and StorefrontListItem.clearFontFacePathCache then
+                        StorefrontListItem.clearFontFacePathCache()
+                    end
+                end)
+                StorefrontLogger.info(string.format("Synced %d pending font downloads in background", synced_count))
+            end
+        end, debug.traceback)
+        font_sync_in_progress = false
+        if not ok_queue then
+            error(queue_err)
         end
+    end)
     end
 
     function Storefront:installFont(font_name, download_url, repo)

@@ -299,7 +299,12 @@ function SearchNet:init(Storefront)
                 StorefrontLogger.info(string.format("CACHE REFRESH complete: %s", tostring(summary_msg)))
                 Toast.show(summary_msg or _("Storefront cache refreshed."), 3)
             else
-                local message = tostring(err_msg or "Unknown error")
+                local message
+                if err_msg == "subprocess_unavailable" then
+                    message = _("err_network_failed")
+                else
+                    message = tostring(err_msg or _("Unknown error"))
+                end
                 StorefrontLogger.err(string.format("CACHE REFRESH failed: %s", message))
                 Toast.show(_("Storefront refresh failed: ") .. message, 4)
             end
@@ -353,8 +358,8 @@ function SearchNet:init(Storefront)
                 else
                     logger.warn("Storefront static catalog update failed:", catalog_err)
                     local ok_c, Cache = pcall(require, "storefront_cache")
-                    if ok_c and Cache and (Cache.countRepos("plugin") or 0) == 0 then
-                        logger.info("Storefront: catalog cache empty after fetch error, loading bundled catalog fallback")
+                    if ok_c and Cache and Cache.hasAnyMissing and Cache.hasAnyMissing() then
+                        logger.info("Storefront: catalog cache incomplete after fetch error, filling missing categories from bundled catalog")
                         CatalogClient.loadBundledCatalog()
                     end
                     finishRefresh(false, nil, catalog_err)

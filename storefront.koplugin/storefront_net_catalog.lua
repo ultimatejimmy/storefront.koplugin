@@ -392,7 +392,8 @@ function CatalogClient.fetchCatalog(url_to_fetch)
     end
 
     local etag = nil
-    if Cache.countRepos("plugin") > 0 then
+    local cache_peek = Cache.peekCount or Cache.countRepos
+    if cache_peek("plugin") > 0 then
         etag = CatalogClient.getStoredEtag()
     end
 
@@ -438,16 +439,18 @@ function CatalogClient.fetchCatalog(url_to_fetch)
     return nil, last_err
 end
 
-function CatalogClient.updateCacheFromCatalog(catalog_data, is_bundled)
+function CatalogClient.updateCacheFromCatalog(catalog_data, is_bundled, preserve_kinds)
     if not catalog_data or type(catalog_data) ~= "table" then
         return false, "invalid catalog format"
     end
-    
-    local plugins = catalog_data.plugins or {}
-    local patches = catalog_data.patches or {}
-    local fonts   = catalog_data.fonts or {}
-    
-    if #plugins == 0 or (not is_bundled and #plugins < 100 and Cache.countRepos("plugin") >= 100) then
+
+    preserve_kinds = type(preserve_kinds) == "table" and preserve_kinds or {}
+    local plugins = preserve_kinds.plugin and {} or (catalog_data.plugins or {})
+    local patches = preserve_kinds.patch and {} or (catalog_data.patches or {})
+    local fonts = preserve_kinds.font and {} or (catalog_data.fonts or {})
+
+    if not preserve_kinds.plugin
+       and (#plugins == 0 or (not is_bundled and #plugins < 100 and Cache.countRepos("plugin") >= 100)) then
         local existing_plugins = Cache.listRepos("plugin")
         if existing_plugins and #existing_plugins > 0 then
             logger.warn("Storefront: catalog update has incomplete plugins (#=" .. tostring(#plugins) .. "), preserving " .. tostring(#existing_plugins) .. " cached plugins")
@@ -455,14 +458,14 @@ function CatalogClient.updateCacheFromCatalog(catalog_data, is_bundled)
         end
     end
 
-    if #patches == 0 then
+    if not preserve_kinds.patch and #patches == 0 then
         local existing_patches = Cache.listRepos("patch")
         if existing_patches and #existing_patches > 0 then
             patches = existing_patches
         end
     end
 
-    if #fonts == 0 then
+    if not preserve_kinds.font and #fonts == 0 then
         local existing_fonts = Cache.listRepos("font")
         if existing_fonts and #existing_fonts > 0 then
             fonts = existing_fonts
@@ -473,16 +476,18 @@ function CatalogClient.updateCacheFromCatalog(catalog_data, is_bundled)
     local catalog_gen_ts = tonumber(catalog_data.generated_timestamp) or (is_bundled and 0 or os.time())
     logger.info("Storefront: updating cache from static catalog", "plugins:", #plugins, "patches:", #patches, "fonts:", #fonts, "is_bundled:", tostring(is_bundled))
 
-    
-    -- Store plugin repositories
-    Cache.storeRepos("plugin", plugins, custom_fetched_at, catalog_gen_ts)
-    
-    -- Store patch repositories
-    Cache.storeRepos("patch", patches, custom_fetched_at, catalog_gen_ts)
-    
-    -- Store font repositories
-    Cache.storeRepos("font", fonts, custom_fetched_at, catalog_gen_ts)
-    
+    if not preserve_kinds.plugin then
+        Cache.storeRepos("plugin", plugins, custom_fetched_at, catalog_gen_ts)
+    end
+
+    if not preserve_kinds.patch then
+        Cache.storeRepos("patch", patches, custom_fetched_at, catalog_gen_ts)
+    end
+
+    if not preserve_kinds.font then
+        Cache.storeRepos("font", fonts, custom_fetched_at, catalog_gen_ts)
+    end
+
     -- Store patch file metadata for patch repositories
     local has_patch_files = false
     for _, repo in ipairs(patches) do
@@ -496,7 +501,7 @@ function CatalogClient.updateCacheFromCatalog(catalog_data, is_bundled)
     if has_patch_files and Cache.savePatchFiles then
         Cache.savePatchFiles()
     end
-    
+
     return true, nil
 end
 
@@ -509,7 +514,8 @@ function CatalogClient.fetchCatalogToFile(url_to_fetch, dest_path)
     end
 
     local etag = nil
-    if Cache.countRepos("plugin") > 0 then
+    local cache_peek = Cache.peekCount or Cache.countRepos
+    if cache_peek("plugin") > 0 then
         etag = CatalogClient.getStoredEtag()
     end
 
@@ -1546,7 +1552,7 @@ function CatalogClient.fetchAndUpdateCacheAsync(url_to_fetch, callback, is_backg
 
     if not (ok_ffi and ffiutil and ffiutil.runInSubProcess) then
         logger.warn("Storefront: ffiutil.runInSubProcess unavailable, skipping catalog fetch to avoid blocking the UI thread")
-        if callback then callback(false, "Subprocess unavailable") end
+        if callback then callback(false, "subprocess_unavailable") end
         return
     end
 
@@ -1577,8 +1583,9 @@ function CatalogClient.fetchAndUpdateCacheAsync(url_to_fetch, callback, is_backg
 
             local used_bundled = false
             if not ok_dl and not main_not_mod then
-                local has_cached_catalog = (Cache.countRepos("plugin") or 0) > 0
-                    or (Cache.countRepos("patch") or 0) > 0
+                local cache_peek = Cache.peekCount or Cache.countRepos
+                local has_cached_catalog = (cache_peek("plugin") or 0) > 0
+                    or (cache_peek("patch") or 0) > 0
                 if has_cached_catalog then
                     logger.warn("Storefront: remote catalog download failed (" .. tostring(dl_status_or_err) .. "), preserving populated catalog cache")
                 else
@@ -2079,7 +2086,14 @@ function CatalogClient.getBundledCollectionsPath()
     return nil
 end
 
-function CatalogClient.loadBundledCatalog()
+function CatalogClient.loadBundledCatalog(preserve_kinds)
+    preserve_kinds = type(preserve_kinds) == "table" and preserve_kinds or {}
+    for _, kind in ipairs({ "plugin", "patch", "font" }) do
+        if preserve_kinds[kind] == nil and Cache.peekCount(kind) > 0 then
+            preserve_kinds[kind] = true
+        end
+    end
+
     local path = CatalogClient.getBundledCatalogPath()
     if not path then
         logger.warn("Storefront: bundled catalog.json not found")
@@ -2106,7 +2120,7 @@ function CatalogClient.loadBundledCatalog()
     end
 
     logger.info("Storefront: seeding cache from bundled catalog.json at", path)
-    return CatalogClient.updateCacheFromCatalog(parsed, true)
+    return CatalogClient.updateCacheFromCatalog(parsed, true, preserve_kinds)
 end
 
 function CatalogClient.fetchAndUpdateCache(url_to_fetch)
