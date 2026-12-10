@@ -392,7 +392,8 @@ function CatalogClient.fetchCatalog(url_to_fetch)
     end
 
     local etag = nil
-    if Cache.countRepos("plugin") > 0 then
+    local cache_peek = Cache.peekCount or Cache.countRepos
+    if cache_peek("plugin") > 0 then
         etag = CatalogClient.getStoredEtag()
     end
 
@@ -438,16 +439,18 @@ function CatalogClient.fetchCatalog(url_to_fetch)
     return nil, last_err
 end
 
-function CatalogClient.updateCacheFromCatalog(catalog_data, is_bundled)
+function CatalogClient.updateCacheFromCatalog(catalog_data, is_bundled, preserve_kinds)
     if not catalog_data or type(catalog_data) ~= "table" then
         return false, "invalid catalog format"
     end
-    
-    local plugins = catalog_data.plugins or {}
-    local patches = catalog_data.patches or {}
-    local fonts   = catalog_data.fonts or {}
-    
-    if #plugins == 0 or (not is_bundled and #plugins < 100 and Cache.countRepos("plugin") >= 100) then
+
+    preserve_kinds = type(preserve_kinds) == "table" and preserve_kinds or {}
+    local plugins = preserve_kinds.plugin and {} or (catalog_data.plugins or {})
+    local patches = preserve_kinds.patch and {} or (catalog_data.patches or {})
+    local fonts = preserve_kinds.font and {} or (catalog_data.fonts or {})
+
+    if not preserve_kinds.plugin
+       and (#plugins == 0 or (not is_bundled and #plugins < 100 and Cache.countRepos("plugin") >= 100)) then
         local existing_plugins = Cache.listRepos("plugin")
         if existing_plugins and #existing_plugins > 0 then
             logger.warn("Storefront: catalog update has incomplete plugins (#=" .. tostring(#plugins) .. "), preserving " .. tostring(#existing_plugins) .. " cached plugins")
@@ -455,14 +458,14 @@ function CatalogClient.updateCacheFromCatalog(catalog_data, is_bundled)
         end
     end
 
-    if #patches == 0 then
+    if not preserve_kinds.patch and #patches == 0 then
         local existing_patches = Cache.listRepos("patch")
         if existing_patches and #existing_patches > 0 then
             patches = existing_patches
         end
     end
 
-    if #fonts == 0 then
+    if not preserve_kinds.font and #fonts == 0 then
         local existing_fonts = Cache.listRepos("font")
         if existing_fonts and #existing_fonts > 0 then
             fonts = existing_fonts
@@ -473,16 +476,18 @@ function CatalogClient.updateCacheFromCatalog(catalog_data, is_bundled)
     local catalog_gen_ts = tonumber(catalog_data.generated_timestamp) or (is_bundled and 0 or os.time())
     logger.info("Storefront: updating cache from static catalog", "plugins:", #plugins, "patches:", #patches, "fonts:", #fonts, "is_bundled:", tostring(is_bundled))
 
-    
-    -- Store plugin repositories
-    Cache.storeRepos("plugin", plugins, custom_fetched_at, catalog_gen_ts)
-    
-    -- Store patch repositories
-    Cache.storeRepos("patch", patches, custom_fetched_at, catalog_gen_ts)
-    
-    -- Store font repositories
-    Cache.storeRepos("font", fonts, custom_fetched_at, catalog_gen_ts)
-    
+    if not preserve_kinds.plugin then
+        Cache.storeRepos("plugin", plugins, custom_fetched_at, catalog_gen_ts)
+    end
+
+    if not preserve_kinds.patch then
+        Cache.storeRepos("patch", patches, custom_fetched_at, catalog_gen_ts)
+    end
+
+    if not preserve_kinds.font then
+        Cache.storeRepos("font", fonts, custom_fetched_at, catalog_gen_ts)
+    end
+
     -- Store patch file metadata for patch repositories
     local has_patch_files = false
     for _, repo in ipairs(patches) do
@@ -496,7 +501,7 @@ function CatalogClient.updateCacheFromCatalog(catalog_data, is_bundled)
     if has_patch_files and Cache.savePatchFiles then
         Cache.savePatchFiles()
     end
-    
+
     return true, nil
 end
 
@@ -509,7 +514,8 @@ function CatalogClient.fetchCatalogToFile(url_to_fetch, dest_path)
     end
 
     local etag = nil
-    if Cache.countRepos("plugin") > 0 then
+    local cache_peek = Cache.peekCount or Cache.countRepos
+    if cache_peek("plugin") > 0 then
         etag = CatalogClient.getStoredEtag()
     end
 
@@ -1545,117 +1551,8 @@ function CatalogClient.fetchAndUpdateCacheAsync(url_to_fetch, callback, is_backg
     os.remove(staging_previews_bundle)
 
     if not (ok_ffi and ffiutil and ffiutil.runInSubProcess) then
-        logger.warn("Storefront: ffiutil.runInSubProcess unavailable, falling back to sync catalog fetch")
-        local ok_dl, catalog_data_or_err = pcall(function() return CatalogClient.fetchCatalog(target_url) end)
-        local ok_ss, ss_data_or_err = pcall(function() return CatalogClient.fetchScreensaverCatalog() end)
-
-        local main_not_mod = (ok_dl and catalog_data_or_err == "not_modified")
-        local ss_not_mod = (ok_ss and ss_data_or_err == "not_modified")
-
-        if main_not_mod and ss_not_mod then
-            CatalogClient.setLastFetchedScreensavers(os.time())
-            local ok_c, Cache = pcall(require, "storefront_cache")
-            if ok_c and Cache and Cache.touchLastFetched then
-                Cache.touchLastFetched(os.time())
-            end
-            logger.info("Storefront: catalog unchanged (HTTP 304 Not Modified)")
-            if StorefrontLogger then StorefrontLogger.info("Storefront: catalog unchanged (HTTP 304 Not Modified)") end
-            if callback then callback(true, "not_modified") end
-            return
-        end
-
-        local updated = false
-        if ok_dl and catalog_data_or_err ~= "not_modified" and catalog_data_or_err then
-            local ok_update, err_update = CatalogClient.updateCacheFromCatalog(catalog_data_or_err)
-            if ok_update then updated = true end
-        end
-
-        if ok_ss and ss_data_or_err ~= "not_modified" and type(ss_data_or_err) == "table" and #ss_data_or_err > 0 then
-            local ser_ss_ok, ser_ss = pcall(json.encode, ss_data_or_err)
-            if ser_ss_ok and ser_ss then
-                local ok_wss, err_wss = writeAtomic(final_screensavers_file, ser_ss)
-                if ok_wss then
-                    updated = true
-                    CatalogClient.setLastFetchedScreensavers(os.time())
-                    pcall(function()
-                        local ok_ss_ui, StorefrontScreensavers = pcall(require, "storefront_screensavers_ui")
-                        if ok_ss_ui and StorefrontScreensavers and StorefrontScreensavers.invalidateMemCache then
-                            StorefrontScreensavers.invalidateMemCache()
-                        end
-                    end)
-                else
-                    logger.warn("Storefront: failed to write screensavers catalog:", err_wss)
-                end
-            end
-        end
-
-        -- Sync-fetch ReaderBackdrop catalog
-        local rb_not_mod = false
-        pcall(function()
-            local ok_rb, rb_status = CatalogClient.fetchReaderBackdropCatalogToFile(final_rb_file)
-            if ok_rb and rb_status == "updated" then
-                updated = true
-                CatalogClient.setLastFetchedScreensavers(os.time())
-                pcall(function()
-                    local ok_ss_ui, StorefrontScreensavers = pcall(require, "storefront_screensavers_ui")
-                    if ok_ss_ui and StorefrontScreensavers and StorefrontScreensavers.invalidateMemCache then
-                        StorefrontScreensavers.invalidateMemCache()
-                    end
-                end)
-                if StorefrontLogger then StorefrontLogger.info("Storefront: ReaderBackdrop catalog synced (sync fallback)") end
-            elseif ok_rb and rb_status == "not_modified" then
-                rb_not_mod = true
-            end
-        end)
-
-        -- Sync-fetch fonts catalog and previews bundle
-        local fonts_not_mod = false
-        local fp_not_mod = false
-        pcall(function()
-            local ok_f, f_status = CatalogClient.fetchFontsCatalogToFile(staging_raw_fonts)
-            if ok_f and f_status == "updated" then
-                local ff_raw = io.open(staging_raw_fonts, "rb")
-                if ff_raw then
-                    local f_content = ff_raw:read("*all")
-                    ff_raw:close()
-                    os.remove(staging_raw_fonts)
-                    local ok_dec_f, parsed_f = pcall(json.decode, f_content)
-                    local fonts_arr = ok_dec_f and type(parsed_f) == "table" and (parsed_f.fonts or parsed_f.repos or (#parsed_f > 0 and parsed_f or nil))
-                    if type(fonts_arr) == "table" and #fonts_arr > 0 and CatalogClient.processFontsDataToStaging(fonts_arr, staging_fonts_file, os.time()) then
-                        os.remove(final_fonts_file)
-                        if os.rename(staging_fonts_file, final_fonts_file) then
-                            updated = true
-                            _has_dedicated_fonts_cache = true
-                            Cache.invalidate()
-                        end
-                    end
-                end
-            elseif ok_f and f_status == "not_modified" then
-                fonts_not_mod = true
-            end
-            os.remove(staging_raw_fonts)
-
-            local ok_fp, fp_status = CatalogClient.fetchFontPreviewsBundleToFile(staging_previews_bundle)
-            if ok_fp and fp_status == "updated" then
-                if CatalogClient.extractFontPreviewsArchive(staging_previews_bundle, DataStorage:getDataDir() .. "/cache/Storefront/font_previews") then
-                    updated = true
-                    local ok_sli, StorefrontListItem = pcall(require, "storefront_list_item")
-                    if ok_sli and StorefrontListItem and StorefrontListItem.clearFontFacePathCache then
-                        StorefrontListItem.clearFontFacePathCache()
-                    end
-                end
-                os.remove(staging_previews_bundle)
-            elseif ok_fp and fp_status == "not_modified" then
-                fp_not_mod = true
-            end
-        end)
-
-        if updated or main_not_mod or ss_not_mod or rb_not_mod or fonts_not_mod or fp_not_mod then
-            if callback then callback(true, updated and "updated" or "not_modified") end
-        else
-            local err_str = type(catalog_data_or_err) == "string" and catalog_data_or_err or tostring(catalog_data_or_err)
-            if callback then callback(false, "Sync catalog fetch failed: " .. err_str) end
-        end
+        logger.warn("Storefront: ffiutil.runInSubProcess unavailable, skipping catalog fetch to avoid blocking the UI thread")
+        if callback then callback(false, "subprocess_unavailable") end
         return
     end
 
@@ -1686,18 +1583,25 @@ function CatalogClient.fetchAndUpdateCacheAsync(url_to_fetch, callback, is_backg
 
             local used_bundled = false
             if not ok_dl and not main_not_mod then
-                logger.warn("Storefront: remote catalog download failed (" .. tostring(dl_status_or_err) .. "), attempting fallback to bundled catalog")
-                local bundled_path = CatalogClient.getBundledCatalogPath()
-                if bundled_path then
-                    local bf = io.open(bundled_path, "rb")
-                    if bf then
-                        if writeChecked(staging_raw_catalog, bf:read("*all"), "wb") then
-                            ok_dl = true
-                            dl_status_or_err = "updated"
-                            used_bundled = true
+                local cache_peek = Cache.peekCount or Cache.countRepos
+                local has_cached_catalog = (cache_peek("plugin") or 0) > 0
+                    or (cache_peek("patch") or 0) > 0
+                if has_cached_catalog then
+                    logger.warn("Storefront: remote catalog download failed (" .. tostring(dl_status_or_err) .. "), preserving populated catalog cache")
+                else
+                    logger.warn("Storefront: remote catalog download failed (" .. tostring(dl_status_or_err) .. "), attempting fallback to bundled catalog")
+                    local bundled_path = CatalogClient.getBundledCatalogPath()
+                    if bundled_path then
+                        local bf = io.open(bundled_path, "rb")
+                        if bf then
+                            if writeChecked(staging_raw_catalog, bf:read("*all"), "wb") then
+                                ok_dl = true
+                                dl_status_or_err = "updated"
+                                used_bundled = true
+                            end
+                            bf:close()
+                            collectgarbage("collect")
                         end
-                        bf:close()
-                        collectgarbage("collect")
                     end
                 end
             end
@@ -2182,11 +2086,58 @@ function CatalogClient.getBundledCollectionsPath()
     return nil
 end
 
-function CatalogClient.loadBundledCatalog()
+local BUNDLE_STAT_KEYS = { plugin = "total_plugins", patch = "total_patches", font = "total_fonts" }
+
+-- Categories the bundled file declares empty in its leading "stats" block.
+-- Reading the head avoids decoding the whole catalog just to find nothing to add.
+local function bundledEmptyKinds(path)
+    local empty = {}
+    local f = io.open(path, "rb")
+    if not f then return empty end
+    local head = f:read(512) or ""
+    f:close()
+    for kind, key in pairs(BUNDLE_STAT_KEYS) do
+        if tonumber(head:match('"' .. key .. '"%s*:%s*(%d+)')) == 0 then
+            empty[kind] = true
+        end
+    end
+    return empty
+end
+
+--- Fills empty cache categories from the bundled catalog.
+---@return boolean ok, string|nil err, boolean|nil changed  changed is true only if something was written
+function CatalogClient.loadBundledCatalog(preserve_kinds)
+    preserve_kinds = type(preserve_kinds) == "table" and preserve_kinds or {}
+    local missing = {}
+    for _, kind in ipairs({ "plugin", "patch", "font" }) do
+        if preserve_kinds[kind] == nil and Cache.peekCount(kind) > 0 then
+            preserve_kinds[kind] = true
+        end
+        if not preserve_kinds[kind] then
+            table.insert(missing, kind)
+        end
+    end
+    if #missing == 0 then
+        return true, nil, false
+    end
+
     local path = CatalogClient.getBundledCatalogPath()
     if not path then
         logger.warn("Storefront: bundled catalog.json not found")
         return false, "bundled catalog.json not found"
+    end
+
+    local empty_in_bundle = bundledEmptyKinds(path)
+    local can_fill = false
+    for _, kind in ipairs(missing) do
+        if empty_in_bundle[kind] then
+            preserve_kinds[kind] = true
+        else
+            can_fill = true
+        end
+    end
+    if not can_fill then
+        return true, nil, false
     end
 
     local f, err = io.open(path, "rb")
@@ -2209,7 +2160,8 @@ function CatalogClient.loadBundledCatalog()
     end
 
     logger.info("Storefront: seeding cache from bundled catalog.json at", path)
-    return CatalogClient.updateCacheFromCatalog(parsed, true)
+    local ok_update, update_err = CatalogClient.updateCacheFromCatalog(parsed, true, preserve_kinds)
+    return ok_update, update_err, ok_update == true
 end
 
 function CatalogClient.fetchAndUpdateCache(url_to_fetch)

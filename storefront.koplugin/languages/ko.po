@@ -3265,6 +3265,10 @@ msgstr "'%s' 설치 실패."
 msgid "err_network_failed"
 msgstr "네트워크 오류: 카탈로그를 다운로드할 수 없습니다."
 
+# en-hash: ae37493da069bf2b7744a2844bc94baf
+msgid "err_subprocess_unavailable"
+msgstr "이 기기에서는 백그라운드 다운로드를 사용할 수 없습니다."
+
 # en-hash: 75a119f679c1502c27ae4eb42fec6ab7
 msgid "err_uninstall_failed"
 msgstr "'%s' 제거 실패."

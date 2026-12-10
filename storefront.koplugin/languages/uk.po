@@ -3265,6 +3265,10 @@ msgstr "Помилка встановлення '%s'."
 msgid "err_network_failed"
 msgstr "Помилка мережі: Не вдалося завантажити каталог."
 
+# en-hash: ae37493da069bf2b7744a2844bc94baf
+msgid "err_subprocess_unavailable"
+msgstr "Фонове завантаження недоступне на цьому пристрої."
+
 # en-hash: 75a119f679c1502c27ae4eb42fec6ab7
 msgid "err_uninstall_failed"
 msgstr "Помилка видалення '%s'."

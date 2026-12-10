@@ -9944,7 +9944,9 @@ function Storefront:browserRefresh()
         self.screensavers_cache = nil
         self._filtered_screensavers_cache = nil
     end
-    NetworkMgr:runWhenOnline(function()
+    -- runWhenOnline() performs a blocking DNS lookup before starting the
+    -- worker. A connected worker can report Internet failure asynchronously.
+    NetworkMgr:runWhenConnected(function()
         self:refreshCache(kind, function(ok)
             self:softRefreshCurrentBrowserView()
         end)
@@ -10048,16 +10050,7 @@ function Storefront:maybeCheckCatalogBackground()
         return
     end
 
-    local is_online = false
-    if type(NetworkMgr.isOnline) == "function" then
-        is_online = NetworkMgr:isOnline()
-    elseif type(NetworkMgr.isWifiOn) == "function" then
-        is_online = NetworkMgr:isWifiOn()
-    elseif type(NetworkMgr.isConnected) == "function" then
-        is_online = NetworkMgr:isConnected()
-    end
-
-    if not is_online then
+    if not require("storefront_net_link")(NetworkMgr) then
         return
     end
 
@@ -11910,16 +11903,8 @@ function Storefront:init()
         if not (ok_net and NetworkMgr) then return end
 
         -- Silently check connectivity without prompting
-        local is_online = false
-        if type(NetworkMgr.isOnline) == "function" then
-            is_online = NetworkMgr:isOnline()
-        elseif type(NetworkMgr.isWifiOn) == "function" then
-            is_online = NetworkMgr:isWifiOn()
-        elseif type(NetworkMgr.isConnected) == "function" then
-            is_online = NetworkMgr:isConnected()
-        end
-        if not is_online then
-            logger.info("Storefront init: skipping background catalog update — not online")
+        if not require("storefront_net_link")(NetworkMgr) then
+            logger.info("Storefront init: skipping background catalog update — not connected")
             return
         end
 
@@ -11979,12 +11964,9 @@ function Storefront:init()
                     else
                         logger.warn("Storefront init: background catalog update failed: " .. tostring(status_or_err))
                         StorefrontLogger.warn("Storefront init: background catalog update failed: " .. tostring(status_or_err))
-                        if Cache.countRepos("plugin") == 0 then
-                            logger.info("Storefront init: catalog cache empty after fetch error, loading bundled catalog fallback")
-                            CatalogClient.loadBundledCatalog()
-                            if Storefront.instance and Storefront.instance.browser_menu then
-                                Storefront.instance:reopenBrowser()
-                            end
+                        local _, _, seeded = CatalogClient.loadBundledCatalog()
+                        if seeded and Storefront.instance and Storefront.instance.browser_menu then
+                            Storefront.instance:reopenBrowser()
                         end
                         if Storefront.instance and not Storefront.instance._init_catalog_retried then
                             Storefront.instance._init_catalog_retried = true
@@ -12014,8 +11996,9 @@ function Storefront:init()
                                     else
                                         logger.warn("Storefront init: background catalog update retry failed: " .. tostring(retry_status_or_err))
                                         if StorefrontLogger then StorefrontLogger.warn("Storefront init: background catalog update retry failed: " .. tostring(retry_status_or_err)) end
-                                        if Cache.countRepos("plugin") == 0 then
-                                            CatalogClient.loadBundledCatalog()
+                                        local _, _, retry_seeded = CatalogClient.loadBundledCatalog()
+                                        if retry_seeded and Storefront.instance and Storefront.instance.browser_menu then
+                                            Storefront.instance:reopenBrowser()
                                         end
                                     end
                                 end, true)

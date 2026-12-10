@@ -154,6 +154,13 @@ package.loaded["ffi/util"] = {
 }
 
 package.loaded["ui/network/manager"] = {
+    isConnected = function() return true end,
+    runWhenConnected = function(self, cb)
+        if type(self) == "function" then
+            cb = self
+        end
+        if cb then cb() end
+    end,
     runWhenOnline = function(self, cb)
         if type(self) == "function" then
             cb = self
@@ -1735,14 +1742,14 @@ if ok_browser then
         end
 
         local NetworkMgr = require("ui/network/manager")
-        local orig_isOnline = NetworkMgr.isOnline
-        NetworkMgr.isOnline = function() return true end
+        local orig_isConnected = NetworkMgr.isConnected
+        NetworkMgr.isConnected = function() return true end
 
         MainStorefront._last_catalog_check_time = os.time()
         MainStorefront:maybeCheckCatalogBackground()
         check("maybeCheckCatalogBackground triggers fetch for unfetched catalog despite recent check_time", fetch_attempted, true)
         CatalogClient.fetchAndUpdateCacheAsync = orig_fetchAsync
-        NetworkMgr.isOnline = orig_isOnline
+        NetworkMgr.isConnected = orig_isConnected
 
         -- Test togglePluginDisabled settings state toggle and return values
         local dis_state1, dis_name1 = MainStorefront:togglePluginDisabled("test_plugin.koplugin", true)
@@ -1755,6 +1762,9 @@ if ok_browser then
 
         -- Test browserRefresh preserves open browser dialog (does not close plugin window)
         local netmgr = require("ui/network/manager")
+        netmgr.runWhenConnected = function(self, cb)
+            if type(self) == "function" then self() elseif cb then cb() end
+        end
         netmgr.runWhenOnline = function(self, cb)
             if type(self) == "function" then self() elseif cb then cb() end
         end

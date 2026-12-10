@@ -3265,6 +3265,10 @@ msgstr "Installazione di '%s' non riuscita."
 msgid "err_network_failed"
 msgstr "Errore di rete: Impossibile scaricare il catalogo."
 
+# en-hash: ae37493da069bf2b7744a2844bc94baf
+msgid "err_subprocess_unavailable"
+msgstr "I download in background non sono disponibili su questo dispositivo."
+
 # en-hash: 75a119f679c1502c27ae4eb42fec6ab7
 msgid "err_uninstall_failed"
 msgstr "Disinstallazione di '%s' non riuscita."

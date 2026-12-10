@@ -3265,6 +3265,10 @@ msgstr "'%s' のインストールに失敗しました。"
 msgid "err_network_failed"
 msgstr "ネットワークエラー: カタログをダウンロードできません。"
 
+# en-hash: ae37493da069bf2b7744a2844bc94baf
+msgid "err_subprocess_unavailable"
+msgstr "このデバイスではバックグラウンドダウンロードを利用できません。"
+
 # en-hash: 75a119f679c1502c27ae4eb42fec6ab7
 msgid "err_uninstall_failed"
 msgstr "'%s' のアンインストールに失敗しました。"
