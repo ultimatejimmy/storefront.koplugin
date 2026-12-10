@@ -433,6 +433,10 @@ msgstr "Katalog yenileme zaten arka planda devam ediyor."
 msgid "Catalog refresh is already in progress."
 msgstr "Katalog yenilemesi zaten devam ediyor."
 
+# en-hash: d46f3f65b68dd7b3380c2fc9407639b4
+msgid "Catalog signature"
+msgstr "Katalog imzası"
+
 # en-hash: 646e1f1324e200b3910e35ea3f015960
 msgid "Catalog source"
 msgstr "Katalog kaynağı"
@@ -1453,6 +1457,10 @@ msgstr "%s yükleniyor…"
 msgid "Insufficient storage space to download %d wallpapers.\n\nRequired: %s\nAvailable: %s"
 msgstr "%d duvar kağıdını indirmek için yeterli depolama alanı yok.\n\nGerekli: %s\nMevcut: %s"
 
+# en-hash: 4bbb8f967da6d1a610596d7257179c2b
+msgid "Invalid"
+msgstr "Geçersiz"
+
 # en-hash: ce90675d97fd997c33b628127c70ee68
 msgid "Invalid archive reader"
 msgstr "Geçersiz arşiv okuyucu"
@@ -1960,6 +1968,10 @@ msgstr "Bir depo ile eşleşmedi."
 # en-hash: 9ba66a9f92056682b7d86a38b4bc18c0
 msgid "Not set"
 msgstr "Ayarlanmadı"
+
+# en-hash: caa8ea1127b2b7c0610d7505036d25a3
+msgid "Not signed"
+msgstr "İmzasız"
 
 # en-hash: b824b95a16fec03d414f383007c2418c
 msgid "Note: Archive contained extra plugin folder(s) that were skipped: %s"
@@ -3052,6 +3064,10 @@ msgstr "Kullanıcı"
 # en-hash: a07df8665a5e8ade90f822d03b1ad148
 msgid "User Installed"
 msgstr "Kullanıcı"
+
+# en-hash: 3f68e67dc6c397aaa9d1c24c356f754f
+msgid "Verified"
+msgstr "Doğrulandı"
 
 # en-hash: c75e442b6637b50312241c2ed46ef563
 msgid "Verifying repository %s/%s..."

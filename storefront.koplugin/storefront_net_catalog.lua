@@ -363,6 +363,59 @@ local function requestWithRedirects(target_url, sink_fn, extra_headers)
     return false, "too many redirects", nil
 end
 
+--- Like saveEtag, for numbers: goes through the parent when in the subprocess.
+local function saveNumber(key, value)
+    if CatalogClient._count_sink then
+        CatalogClient._count_sink[key] = string.format("%.0f", value)
+        return
+    end
+    StorefrontSettings:saveSetting(key, value)
+    StorefrontSettings:flush()
+end
+
+--- Checks the catalog's signature and records the result for Settings.
+--- Informational for now: nothing is blocked, and no error here affects the fetch.
+local function checkCatalogSignature(catalog_url, catalog_sha256)
+    local ok, err = pcall(function()
+        local Trust = require("storefront_catalog_trust")
+        local chunks = {}
+        local sig_url = Trust.sigUrlFor(catalog_url)
+        if sig_url then
+            local req_ok, res_code = requestWithRedirects(sig_url, function()
+                chunks = {}
+                return newTableSink(chunks)
+            end)
+            local code = tonumber(res_code)
+            if code == 404 then
+                chunks = {}
+            elseif not (req_ok and code == 200) then
+                -- Couldn't ask. Keep the previous result.
+                logger.warn("Storefront: could not fetch catalog signature", tostring(res_code))
+                return
+            end
+        end
+
+        local started = os.clock()
+        local status, info = Trust.verify(catalog_sha256, table.concat(chunks),
+            StorefrontSettings:readSetting("catalog_sig_last_generated_at"))
+        local ms = math.floor((os.clock() - started) * 1000)
+
+        saveEtag("catalog_sig_status", status)
+        saveNumber("catalog_sig_check_ms", ms)
+        if status == "verified" then
+            saveNumber("catalog_sig_last_generated_at", info)
+        end
+        local msg = string.format("Storefront: catalog signature %s in %d ms%s", status, ms,
+            status == "verified" and "" or (" (" .. tostring(info) .. ")"))
+        logger.info(msg)
+        if StorefrontLogger then StorefrontLogger.info(msg) end
+    end)
+    if not ok then
+        logger.warn("Storefront: catalog signature check failed:", tostring(err))
+        saveEtag("catalog_sig_status", "error")
+    end
+end
+
 function CatalogClient.fetchCatalog(url_to_fetch)
     local urls_to_try = {}
     -- Only the official catalog and its official fallback are ever fetched.
@@ -404,6 +457,8 @@ function CatalogClient.fetchCatalog(url_to_fetch)
             local body = table.concat(response_body)
             local ok_dec, parsed = pcall(json.decode, body)
             if ok_dec and type(parsed) == "table" and parsed.plugins then
+                local ok_sha, sha = pcall(function() return require("ffi/sha2").sha256(body) end)
+                if ok_sha then checkCatalogSignature(target_url, sha) end
                 return parsed, nil
             else
                 logger.warn("Storefront catalog decode error from", target_url)
@@ -529,6 +584,8 @@ function CatalogClient.fetchCatalogToFile(url_to_fetch, dest_path)
             if type(new_etag) == "string" and new_etag ~= "" then
                 CatalogClient.setStoredEtag(new_etag)
             end
+            local sha = require("storefront_verify").hashFile(dest_path, "sha256")
+            if sha then checkCatalogSignature(target_url, sha) end
             return true, "updated"
         else
             os.remove(dest_path)

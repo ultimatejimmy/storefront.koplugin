@@ -326,6 +326,9 @@ msgstr "Catalog refresh is already in progress in the background."
 msgid "Catalog refresh is already in progress."
 msgstr "Catalog refresh is already in progress."
 
+msgid "Catalog signature"
+msgstr "Catalog signature"
+
 msgid "Catalog source"
 msgstr "Catalog source"
 
@@ -1091,6 +1094,9 @@ msgstr "Installing %s…"
 msgid "Insufficient storage space to download %d wallpapers.\n\nRequired: %s\nAvailable: %s"
 msgstr "Insufficient storage space to download %d wallpapers.\n\nRequired: %s\nAvailable: %s"
 
+msgid "Invalid"
+msgstr "Invalid"
+
 msgid "Invalid archive reader"
 msgstr "Invalid archive reader"
 
@@ -1471,6 +1477,9 @@ msgstr "Not matched with a repository."
 
 msgid "Not set"
 msgstr "Not set"
+
+msgid "Not signed"
+msgstr "Not signed"
 
 msgid "Note: Archive contained extra plugin folder(s) that were skipped: %s"
 msgstr "Note: Archive contained extra plugin folder(s) that were skipped: %s"
@@ -2290,6 +2299,9 @@ msgstr "User"
 
 msgid "User Installed"
 msgstr "User Installed"
+
+msgid "Verified"
+msgstr "Verified"
 
 msgid "Verifying repository %s/%s..."
 msgstr "Verifying repository %s/%s..."

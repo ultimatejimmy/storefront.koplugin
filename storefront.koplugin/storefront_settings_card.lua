@@ -646,6 +646,20 @@ function StorefrontSettingsCard.show(Storefront, initial_view, on_close)
                 token_dialog:onShowKeyboard()
             end)
 
+            -- Row 6: Catalog signature (read-only)
+            local sig_labels = {
+                verified = _("Verified"),
+                missing = _("Not signed"),
+                invalid = _("Invalid"),
+            }
+            local sig_status = require("storefront_settings"):readSetting("catalog_sig_status")
+            local sig_widget = TextWidget:new{
+                text = sig_labels[sig_status] or _("Unknown"),
+                face = Font:getFace("cfont", subtext_font_size),
+                fgcolor = storefront_theme.color_label_dim,
+            }
+            add_row(content_vg, nil, _("Catalog signature"), sig_widget)
+
         elseif current_view == "screensavers" then
             local StorefrontScreensaverMgr = require("storefront_screensaver_mgr")
             local ss_settings = StorefrontScreensaverMgr.getScreensaverSettings() or {}

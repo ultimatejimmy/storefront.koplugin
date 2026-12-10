@@ -433,6 +433,10 @@ msgstr "カタログの更新はすでにバックグラウンドで進行中で
 msgid "Catalog refresh is already in progress."
 msgstr "カタログの更新はすでに実行中です。"
 
+# en-hash: d46f3f65b68dd7b3380c2fc9407639b4
+msgid "Catalog signature"
+msgstr "カタログの署名"
+
 # en-hash: 646e1f1324e200b3910e35ea3f015960
 msgid "Catalog source"
 msgstr "カタログソース"
@@ -1453,6 +1457,10 @@ msgstr "%s をインストール中…"
 msgid "Insufficient storage space to download %d wallpapers.\n\nRequired: %s\nAvailable: %s"
 msgstr "壁紙 %d 枚をダウンロードするための空き容量が不足しています。\n\n必要容量: %s\n利用可能: %s"
 
+# en-hash: 4bbb8f967da6d1a610596d7257179c2b
+msgid "Invalid"
+msgstr "無効"
+
 # en-hash: ce90675d97fd997c33b628127c70ee68
 msgid "Invalid archive reader"
 msgstr "無効なアーカイブリーダー"
@@ -1960,6 +1968,10 @@ msgstr "リポジトリに関連付けられていません。"
 # en-hash: 9ba66a9f92056682b7d86a38b4bc18c0
 msgid "Not set"
 msgstr "未設定"
+
+# en-hash: caa8ea1127b2b7c0610d7505036d25a3
+msgid "Not signed"
+msgstr "署名なし"
 
 # en-hash: b824b95a16fec03d414f383007c2418c
 msgid "Note: Archive contained extra plugin folder(s) that were skipped: %s"
@@ -3052,6 +3064,10 @@ msgstr "ユーザー"
 # en-hash: a07df8665a5e8ade90f822d03b1ad148
 msgid "User Installed"
 msgstr "ユーザー追加"
+
+# en-hash: 3f68e67dc6c397aaa9d1c24c356f754f
+msgid "Verified"
+msgstr "検証済み"
 
 # en-hash: c75e442b6637b50312241c2ed46ef563
 msgid "Verifying repository %s/%s..."

@@ -18,6 +18,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    # Holds the signing key; restrict it to the main branch in repository settings.
+    environment: catalog-signing
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -46,6 +48,18 @@ jobs:
           python tools/build_catalog.py
           python tools/verify_catalog.py
           cp catalog.json .cache/catalog_baseline.json
+
+      # SLH-DSA needs OpenSSL 3.5+, newer than the runner's, hence the container.
+      - name: Sign Catalog
+        env:
+          CATALOG_SIGNING_KEY: ${{ secrets.CATALOG_SIGNING_KEY }}
+        run: |
+          rm -f catalog.sig.json
+          docker run --rm -e CATALOG_SIGNING_KEY -e RUNNER_TEMP=/rt             -v "$RUNNER_TEMP:/rt" -v "$PWD:/w" -w /w debian:trixie-slim             sh -c "apt-get update -qq && apt-get install -y -qq openssl python3 >/dev/null && python3 tools/sign_catalog.py"
+          ls -l catalog.sig.json || echo "::warning::Catalog was not signed"
+
+      - name: Make sure no key file gets published
+        run: '! find . -name "*.pem" | grep -q .'
 
       - name: Upload artifact for GitHub Pages
         uses: actions/upload-pages-artifact@v3

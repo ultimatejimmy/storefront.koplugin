@@ -433,6 +433,10 @@ msgstr "카탈로그 새로고침이 이미 백그라운드에서 진행 중입�
 msgid "Catalog refresh is already in progress."
 msgstr "카탈로그 새로 고침이 이미 진행 중입니다."
 
+# en-hash: d46f3f65b68dd7b3380c2fc9407639b4
+msgid "Catalog signature"
+msgstr "카탈로그 서명"
+
 # en-hash: 646e1f1324e200b3910e35ea3f015960
 msgid "Catalog source"
 msgstr "카탈로그 소스"
@@ -1453,6 +1457,10 @@ msgstr "%s 설치 중…"
 msgid "Insufficient storage space to download %d wallpapers.\n\nRequired: %s\nAvailable: %s"
 msgstr "배경화면 %d개를 다운로드할 공간이 부족합니다.\n\n필요한 용량: %s\n사용 가능: %s"
 
+# en-hash: 4bbb8f967da6d1a610596d7257179c2b
+msgid "Invalid"
+msgstr "잘못됨"
+
 # en-hash: ce90675d97fd997c33b628127c70ee68
 msgid "Invalid archive reader"
 msgstr "유효하지 않은 압축 리더"
@@ -1960,6 +1968,10 @@ msgstr "저장소와 매칭되지 않았습니다."
 # en-hash: 9ba66a9f92056682b7d86a38b4bc18c0
 msgid "Not set"
 msgstr "설정되지 않음"
+
+# en-hash: caa8ea1127b2b7c0610d7505036d25a3
+msgid "Not signed"
+msgstr "서명 없음"
 
 # en-hash: b824b95a16fec03d414f383007c2418c
 msgid "Note: Archive contained extra plugin folder(s) that were skipped: %s"
@@ -3052,6 +3064,10 @@ msgstr "사용자"
 # en-hash: a07df8665a5e8ade90f822d03b1ad148
 msgid "User Installed"
 msgstr "사용자 설치됨"
+
+# en-hash: 3f68e67dc6c397aaa9d1c24c356f754f
+msgid "Verified"
+msgstr "확인됨"
 
 # en-hash: c75e442b6637b50312241c2ed46ef563
 msgid "Verifying repository %s/%s..."

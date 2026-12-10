@@ -433,6 +433,10 @@ msgstr "Odświeżanie katalogu trwa już w tle."
 msgid "Catalog refresh is already in progress."
 msgstr "Odświeżanie katalogu jest już w toku."
 
+# en-hash: d46f3f65b68dd7b3380c2fc9407639b4
+msgid "Catalog signature"
+msgstr "Podpis katalogu"
+
 # en-hash: 646e1f1324e200b3910e35ea3f015960
 msgid "Catalog source"
 msgstr "Źródło katalogu"
@@ -1453,6 +1457,10 @@ msgstr "Instalowanie %s…"
 msgid "Insufficient storage space to download %d wallpapers.\n\nRequired: %s\nAvailable: %s"
 msgstr "Za mało miejsca na dysku, aby pobrać %d tapet.\n\nWymagane: %s\nDostępne: %s"
 
+# en-hash: 4bbb8f967da6d1a610596d7257179c2b
+msgid "Invalid"
+msgstr "Nieprawidłowy"
+
 # en-hash: ce90675d97fd997c33b628127c70ee68
 msgid "Invalid archive reader"
 msgstr "Nieprawidłowy czytnik archiwum"
@@ -1960,6 +1968,10 @@ msgstr "Brak dopasowania do repozytorium."
 # en-hash: 9ba66a9f92056682b7d86a38b4bc18c0
 msgid "Not set"
 msgstr "Nie ustawiono"
+
+# en-hash: caa8ea1127b2b7c0610d7505036d25a3
+msgid "Not signed"
+msgstr "Brak podpisu"
 
 # en-hash: b824b95a16fec03d414f383007c2418c
 msgid "Note: Archive contained extra plugin folder(s) that were skipped: %s"
@@ -3052,6 +3064,10 @@ msgstr "Użytkownik"
 # en-hash: a07df8665a5e8ade90f822d03b1ad148
 msgid "User Installed"
 msgstr "Użytkownika"
+
+# en-hash: 3f68e67dc6c397aaa9d1c24c356f754f
+msgid "Verified"
+msgstr "Zweryfikowany"
 
 # en-hash: c75e442b6637b50312241c2ed46ef563
 msgid "Verifying repository %s/%s..."

@@ -235,7 +235,7 @@ function Run-Workflow {
         Write-Host "Patch File Filter Tests FAILED." -ForegroundColor Red
         return $false
     }
-    foreach ($Suite in @("storefront_verify_test", "storefront_extract_guard_test", "storefront_token_scope_test", "storefront_catalog_mode_test")) {
+    foreach ($Suite in @("storefront_verify_test", "storefront_extract_guard_test", "storefront_token_scope_test", "storefront_catalog_mode_test", "storefront_slhdsa_test", "storefront_catalog_trust_test")) {
         Write-Host "Running $Suite..."
         $SecurityTestCmd = "cd $AppDir && LUA_PATH='{0}/?.lua;./?.lua;./?/init.lua;frontend/?.lua;frontend/?/init.lua;libs/?.lua;common/?.lua;common/?/init.lua;;' ./luajit {0}/tests/{1}.lua" -f $WSLDest, $Suite
         wsl bash -c `"$SecurityTestCmd`"
