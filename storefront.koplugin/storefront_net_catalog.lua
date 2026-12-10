@@ -373,9 +373,11 @@ local function saveNumber(key, value)
     StorefrontSettings:flush()
 end
 
---- Checks the catalog's signature and records the result for Settings.
+--- Checks a catalog's signature and records the result for Settings.
 --- Informational for now: nothing is blocked, and no error here affects the fetch.
-local function checkCatalogSignature(catalog_url, catalog_sha256)
+--- @param kind string "catalog" or "fonts"
+local function checkCatalogSignature(catalog_url, catalog_sha256, kind)
+    local prefix = kind .. "_sig_"
     local ok, err = pcall(function()
         local Trust = require("storefront_catalog_trust")
         local chunks = {}
@@ -390,29 +392,30 @@ local function checkCatalogSignature(catalog_url, catalog_sha256)
                 chunks = {}
             elseif not (req_ok and code == 200) then
                 -- Couldn't ask. Keep the previous result.
-                logger.warn("Storefront: could not fetch catalog signature", tostring(res_code))
+                logger.warn("Storefront: could not fetch " .. kind .. " signature", tostring(res_code))
                 return
             end
         end
 
         local started = os.clock()
         local status, info = Trust.verify(catalog_sha256, table.concat(chunks),
-            StorefrontSettings:readSetting("catalog_sig_last_generated_at"))
+            StorefrontSettings:readSetting(prefix .. "last_generated_at"),
+            kind == "fonts" and Trust.FONT_KEYS or Trust.KEYS)
         local ms = math.floor((os.clock() - started) * 1000)
 
-        saveEtag("catalog_sig_status", status)
-        saveNumber("catalog_sig_check_ms", ms)
+        saveEtag(prefix .. "status", status)
+        saveNumber(prefix .. "check_ms", ms)
         if status == "verified" then
-            saveNumber("catalog_sig_last_generated_at", info)
+            saveNumber(prefix .. "last_generated_at", info)
         end
-        local msg = string.format("Storefront: catalog signature %s in %d ms%s", status, ms,
+        local msg = string.format("Storefront: %s signature %s in %d ms%s", kind, status, ms,
             status == "verified" and "" or (" (" .. tostring(info) .. ")"))
         logger.info(msg)
         if StorefrontLogger then StorefrontLogger.info(msg) end
     end)
     if not ok then
-        logger.warn("Storefront: catalog signature check failed:", tostring(err))
-        saveEtag("catalog_sig_status", "error")
+        logger.warn("Storefront: " .. kind .. " signature check failed:", tostring(err))
+        saveEtag(prefix .. "status", "error")
     end
 end
 
@@ -458,7 +461,7 @@ function CatalogClient.fetchCatalog(url_to_fetch)
             local ok_dec, parsed = pcall(json.decode, body)
             if ok_dec and type(parsed) == "table" and parsed.plugins then
                 local ok_sha, sha = pcall(function() return require("ffi/sha2").sha256(body) end)
-                if ok_sha then checkCatalogSignature(target_url, sha) end
+                if ok_sha then checkCatalogSignature(target_url, sha, "catalog") end
                 return parsed, nil
             else
                 logger.warn("Storefront catalog decode error from", target_url)
@@ -585,7 +588,7 @@ function CatalogClient.fetchCatalogToFile(url_to_fetch, dest_path)
                 CatalogClient.setStoredEtag(new_etag)
             end
             local sha = require("storefront_verify").hashFile(dest_path, "sha256")
-            if sha then checkCatalogSignature(target_url, sha) end
+            if sha then checkCatalogSignature(target_url, sha, "catalog") end
             return true, "updated"
         else
             os.remove(dest_path)
@@ -882,6 +885,8 @@ function CatalogClient.fetchFontsCatalogToFile(dest_path)
                 CatalogClient.setStoredFontsCatalogEtag(new_etag)
             end
             if StorefrontLogger then StorefrontLogger.info("Storefront: fonts catalog downloaded successfully (HTTP 200)") end
+            local sha = require("storefront_verify").hashFile(dest_path, "sha256")
+            if sha then checkCatalogSignature(target_url, sha, "fonts") end
             return true, "updated"
         else
             os.remove(dest_path)
@@ -1445,6 +1450,7 @@ function CatalogClient.processFontsDataToStaging(fonts, staging_fonts_file, fetc
             stars = tonumber(repo.stargazers_count) or tonumber(repo.stars) or 0,
             downloads = tonumber(repo.downloads) or 0,
             download_url = tostring(repo.download_url or ""),
+            digest = type(repo.digest) == "string" and repo.digest or nil,
             html_url = tostring(repo.html_url or ""),
             fetched_at = fetched_at,
             data = repo,
@@ -1474,6 +1480,7 @@ function CatalogClient.extractFontPreviewsArchive(bundle_path, target_dir)
     if not (ok_arch and Archiver and Archiver.Reader) then
         return false
     end
+    local Guard = require("storefront_extract_guard")
     local extracted_any = false
     pcall(function()
         local reader = Archiver.Reader:new()
@@ -1482,7 +1489,7 @@ function CatalogClient.extractFontPreviewsArchive(bundle_path, target_dir)
             for entry in reader:iterate() do
                 if entry.mode == "file" then
                     local f_path = entry.path
-                    if f_path:match("%.ttf$") or f_path:match("%.otf$") then
+                    if (f_path:match("%.ttf$") or f_path:match("%.otf$")) and Guard.isSafeRelPath(f_path) then
                         local dst_sub = target_dir .. "/" .. f_path
                         local parent = dst_sub:match("^(.*)/")
                         if parent and parent ~= "" then util.makePath(parent) end

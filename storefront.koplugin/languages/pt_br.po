@@ -1245,6 +1245,10 @@ msgstr "Fonte"
 msgid "Font '%s' deleted."
 msgstr "Fonte '%s' excluída."
 
+# en-hash: e53d3396d2e6e10579c3f6766869ea4c
+msgid "Font catalog signature"
+msgstr "Assinatura do catálogo de fontes"
+
 # en-hash: 717e550de76db6127ae7dd11389f0976
 msgid "Font files not found for %s."
 msgstr "Arquivos de fonte não encontrados para %s."

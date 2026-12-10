@@ -76,6 +76,10 @@ local ran, run_err = pcall(function()
     check("signature URL sits next to the catalog",
         Trust.sigUrlFor("https://x.github.io/r/catalog.json") == "https://x.github.io/r/catalog.sig.json")
     check("no signature URL for other files", Trust.sigUrlFor("https://x.github.io/r/fonts.json") == nil)
+    check("fonts catalog has a signature URL",
+        Trust.sigUrlFor("https://x.github.io/f/fonts.lite.json") == "https://x.github.io/f/fonts.lite.sig.json")
+    check("fonts keys are checked when asked", Trust.verify(sha, doc(), 0, Trust.KEYS) == "verified")
+    check("a key from the other catalog is not accepted", Trust.verify(sha, doc(), 0, Trust.FONT_KEYS) == "invalid")
 end)
 
 package.loaded["ffi/sha2"], package.loaded["storefront_slhdsa"] = saved.sha2, saved.slh

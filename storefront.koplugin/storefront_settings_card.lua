@@ -660,6 +660,14 @@ function StorefrontSettingsCard.show(Storefront, initial_view, on_close)
             }
             add_row(content_vg, nil, _("Catalog signature"), sig_widget)
 
+            local fonts_sig_status = require("storefront_settings"):readSetting("fonts_sig_status")
+            local fonts_sig_widget = TextWidget:new{
+                text = sig_labels[fonts_sig_status] or _("Unknown"),
+                face = Font:getFace("cfont", subtext_font_size),
+                fgcolor = storefront_theme.color_label_dim,
+            }
+            add_row(content_vg, nil, _("Font catalog signature"), fonts_sig_widget)
+
         elseif current_view == "screensavers" then
             local StorefrontScreensaverMgr = require("storefront_screensaver_mgr")
             local ss_settings = StorefrontScreensaverMgr.getScreensaverSettings() or {}

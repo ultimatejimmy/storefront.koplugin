@@ -74,5 +74,32 @@ local ok = Installer.extractPluginToUserDir(slip, { plugin_dirname = "x.koplugin
 check("installer refuses the zip-slip archive", ok == false)
 check("installer writes nothing from it", extracted == 0)
 
+-- The font previews bundle skips entries that would land outside its folder.
+local saved_archiver = package.loaded["ffi/archiver"]
+local written = {}
+local entries = {
+    { path = "Good/Good-Regular.ttf", mode = "file" },
+    { path = "../../evil.ttf", mode = "file" },
+    { path = "/abs/evil.otf", mode = "file" },
+}
+package.loaded["ffi/archiver"] = {
+    Reader = {
+        new = function()
+            local reader = fakeReader(entries)
+            reader.open = function() return true end
+            reader.close = function() end
+            reader.extractToPath = function(_, path)
+                table.insert(written, path)
+                return true
+            end
+            return reader
+        end,
+    },
+}
+local CatalogClient = require("storefront_net_catalog")
+CatalogClient.extractFontPreviewsArchive("bundle.zip", "/tmp/sf_previews_test")
+package.loaded["ffi/archiver"] = saved_archiver
+check("previews bundle extracts only the safe entry", #written == 1 and written[1] == "Good/Good-Regular.ttf")
+
 if failures > 0 then error(failures .. " extract guard test(s) failed") end
 print("All extract guard tests passed")

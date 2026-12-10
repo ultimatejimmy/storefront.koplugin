@@ -1245,6 +1245,10 @@ msgstr "字体"
 msgid "Font '%s' deleted."
 msgstr "字体 '%s' 已删除。"
 
+# en-hash: e53d3396d2e6e10579c3f6766869ea4c
+msgid "Font catalog signature"
+msgstr "字体目录签名"
+
 # en-hash: 717e550de76db6127ae7dd11389f0976
 msgid "Font files not found for %s."
 msgstr "未找到 %s 的字体文件。"

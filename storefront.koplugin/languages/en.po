@@ -935,6 +935,9 @@ msgstr "Font"
 msgid "Font '%s' deleted."
 msgstr "Font '%s' deleted."
 
+msgid "Font catalog signature"
+msgstr "Font catalog signature"
+
 msgid "Font files not found for %s."
 msgstr "Font files not found for %s."
 

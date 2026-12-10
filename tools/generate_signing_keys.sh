@@ -1,17 +1,27 @@
 #!/bin/bash
-# Creates the catalog signing key and an offline backup key, and writes their
-# PUBLIC keys into storefront_catalog_trust.lua. Run once, on your own machine:
+# Creates a signing key and an offline backup key, and writes their PUBLIC keys
+# into storefront_catalog_trust.lua. Run once per catalog, on your own machine:
 #
-#   wsl bash tools/generate_signing_keys.sh
+#   wsl bash tools/generate_signing_keys.sh          # plugin/patch catalog
+#   wsl bash tools/generate_signing_keys.sh fonts    # fonts catalog
 #
 # Needs OpenSSL 3.5+. The private keys are saved outside the repository.
 set -euo pipefail
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 TRUST="$REPO/storefront.koplugin/storefront_catalog_trust.lua"
-OUT="${1:-$HOME/storefront-keys}"
+KIND="${1:-catalog}"
+OUT="${2:-$HOME/storefront-keys}"
 
-if [ -e "$OUT/sf-2026a.pem" ] || [ -e "$OUT/sf-2026b-backup.pem" ]; then
+case "$KIND" in
+    catalog) ID=sf-2026;       REPO_NAME=storefront.koplugin ;;
+    fonts)   ID=sf-fonts-2026; REPO_NAME=storefront-fonts ;;
+    *) echo "Usage: $0 [catalog|fonts]" >&2; exit 1 ;;
+esac
+MAIN="${ID}a"
+BACKUP="${ID}b-backup"
+
+if [ -e "$OUT/$MAIN.pem" ] || [ -e "$OUT/$BACKUP.pem" ]; then
     echo "Keys already exist in $OUT. Not overwriting them." >&2
     exit 1
 fi
@@ -24,14 +34,14 @@ public_hex() {
     openssl pkey -in "$1" -pubout -outform DER | tail -c 32 | od -An -tx1 | tr -d ' \n'
 }
 
-for name in sf-2026a sf-2026b-backup; do
+for name in "$MAIN" "$BACKUP"; do
     openssl genpkey -algorithm SLH-DSA-SHA2-128s -out "$OUT/$name.pem"
 done
 
-A="$(public_hex "$OUT/sf-2026a.pem")"
-B="$(public_hex "$OUT/sf-2026b-backup.pem")"
+A="$(public_hex "$OUT/$MAIN.pem")"
+B="$(public_hex "$OUT/$BACKUP.pem")"
 
-sed -i -E "s|^(    \[\"sf-2026a\"\] = )\"[^\"]*\"|\1\"$A\"|; s|^(    \[\"sf-2026b\"\] = )\"[^\"]*\"|\1\"$B\"|" "$TRUST"
+sed -i -E "s|^(    \[\"${ID}a\"\] = )\"[^\"]*\"|\1\"$A\"|; s|^(    \[\"${ID}b\"\] = )\"[^\"]*\"|\1\"$B\"|" "$TRUST"
 
 if ! grep -q "$A" "$TRUST" || ! grep -q "$B" "$TRUST"; then
     echo "Could not write the public keys into $TRUST" >&2
@@ -43,12 +53,12 @@ cat <<EOF
 Done. Public keys written to storefront_catalog_trust.lua (commit that change).
 
 Private keys are in: $OUT
-  sf-2026a.pem         -> paste its contents into the GitHub secret CATALOG_SIGNING_KEY
-  sf-2026b-backup.pem  -> NEVER upload this one. It is for replacing the first key.
+  $MAIN.pem  -> paste its contents into the GitHub secret CATALOG_SIGNING_KEY
+  $BACKUP.pem  -> NEVER upload this one. It is for replacing the first key.
 
-Next:
-  1. GitHub > Settings > Environments > New environment: catalog-signing
+Next, in the $REPO_NAME repository on GitHub:
+  1. Settings > Environments > New environment: catalog-signing
   2. Under "Deployment branches and tags", allow only: main
-  3. Add environment secret CATALOG_SIGNING_KEY = full contents of sf-2026a.pem
-  4. Save BOTH .pem files in your password manager, then delete $OUT
+  3. Add environment secret CATALOG_SIGNING_KEY = full contents of $MAIN.pem
+  4. Save BOTH .pem files in your password manager, then delete them from $OUT
 EOF

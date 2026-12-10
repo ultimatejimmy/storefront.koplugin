@@ -119,6 +119,22 @@ local ran, run_err = pcall(function()
 end)
 
 http.request, socket.skip, socketutil.file_sink = orig_request, orig_skip, orig_sink
+
+-- Fonts: the downloaded package is compared with the catalog's hash.
+local fonts_ran, fonts_err = pcall(function()
+    local FontMgr = require("storefront_font_mgr")
+    local url = "https://ultimatejimmy.github.io/storefront-fonts/packages/X.zip"
+    local font = { name = "X", download_url = url, digest = "sha256:" .. good }
+    writeFile(tmp, "good-bytes")
+    check("matching font package verifies", FontMgr.checkFontDownload(tmp, url, font) == "verified")
+    check("digest is found in cached catalog data",
+        FontMgr.checkFontDownload(tmp, url, { download_url = url, data = { digest = font.digest } }) == "verified")
+    writeFile(tmp, "evil-bytes")
+    check("swapped font package is detected", FontMgr.checkFontDownload(tmp, url, font) == "mismatch")
+    check("a different download URL is not compared",
+        FontMgr.checkFontDownload(tmp, url .. "?v=2", font) == "unverified")
+end)
+check("font download tests ran" .. (fonts_ran and "" or (": " .. tostring(fonts_err))), fonts_ran)
 os.remove(tmp)
 check("installer download tests ran" .. (ran and "" or (": " .. tostring(run_err))), ran)
 

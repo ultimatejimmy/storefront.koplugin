@@ -21,6 +21,31 @@ local util = require("util")
 
 local M = {}
 
+--- Compares a downloaded font package with the hash in the fonts catalog.
+--- Informational for now: a mismatch is logged and the install carries on.
+--- Returns the status from storefront_verify, or "unverified".
+function M.checkFontDownload(path, download_url, font)
+    local function digestOf(entry)
+        if type(entry) ~= "table" or entry.download_url ~= download_url then return nil end
+        return entry.digest or (type(entry.data) == "table" and entry.data.digest) or nil
+    end
+    local digest = digestOf(font)
+    if not digest and font then
+        -- The caller may only have an install record; ask the catalog.
+        local ok_cache, Cache = pcall(require, "storefront_cache")
+        if ok_cache and Cache and Cache.getRepoByName then
+            local name = font.font_family or font.font_name or font.name or ""
+            digest = digestOf(Cache.getRepoByName(font.owner or "", name) or Cache.getRepoByName("", name))
+        end
+    end
+    local Verify = require("storefront_verify")
+    local _ok, status = Verify.check(path, Verify.fromAsset({ digest = digest }))
+    if status == "mismatch" then
+        StorefrontLogger.warn("Storefront: font download does not match the catalog: " .. tostring(download_url))
+    end
+    return status
+end
+
 local function downloadFileToPath(url, target_path)
     if not url or url == "" or not target_path or target_path == "" then
         return false
@@ -836,6 +861,7 @@ function M:init(Storefront)
 
                 rec.last_attempt_ts = os.time()
                 if downloadFileToPath(download_url, tmp_path) then
+                    M.checkFontDownload(tmp_path, download_url, rec)
                     local is_zip = download_url:match("%.zip$") or download_url:match("%.zip%?")
                     local extracted_count = 0
 
@@ -996,6 +1022,7 @@ function M:init(Storefront)
             util.makePath(DataStorage:getDataDir() .. "/cache/Storefront")
 
             if downloadFileToPath(download_url, tmp_path) then
+                M.checkFontDownload(tmp_path, download_url, repo)
                 local is_zip = download_url:match("%.zip$") or download_url:match("%.zip%?")
                 if is_zip then
                     local ok_arch, Archiver = pcall(require, "ffi/archiver")

@@ -1245,6 +1245,10 @@ msgstr "폰트"
 msgid "Font '%s' deleted."
 msgstr "폰트 '%s'이(가) 삭제되었습니다."
 
+# en-hash: e53d3396d2e6e10579c3f6766869ea4c
+msgid "Font catalog signature"
+msgstr "글꼴 카탈로그 서명"
+
 # en-hash: 717e550de76db6127ae7dd11389f0976
 msgid "Font files not found for %s."
 msgstr "%s의 폰트 파일을 찾을 수 없습니다."
