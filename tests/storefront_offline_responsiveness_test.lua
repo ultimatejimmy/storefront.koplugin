@@ -144,6 +144,24 @@ do
 end
 
 do
+    local InstallStore = require("storefront_installs")
+    local oldListFonts = InstallStore.listFonts
+    local dns_probes = 0
+    NetworkMgr.isOnline = function()
+        dns_probes = dns_probes + 1
+        return false
+    end
+    NetworkMgr.isConnected = function() return true end
+    InstallStore.listFonts = function() return {} end
+
+    Storefront.syncPendingFontDownloads({})
+    check("Opening Storefront does not DNS-probe for empty pending font work",
+        dns_probes == 0,
+        string.format("dns=%d", dns_probes))
+    InstallStore.listFonts = oldListFonts
+end
+
+do
     local oldFetch = CatalogClient.fetchAndUpdateCacheAsync
     local oldCount = Cache.countRepos
     local oldCachedCatalog = Screensavers.getCachedCatalog

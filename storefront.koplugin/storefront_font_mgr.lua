@@ -88,12 +88,12 @@ end
 local function isNetworkOnline()
     local ok_nm, NetworkMgr = pcall(require, "ui/network/manager")
     if ok_nm and NetworkMgr then
-        if type(NetworkMgr.isOnline) == "function" then
-            local online = NetworkMgr:isOnline()
-            if online == true or online == 1 then return true end
+        -- isOnline() resolves a hostname synchronously on the UI thread.
+        if type(NetworkMgr.isConnected) == "function" then
+            local connected = NetworkMgr:isConnected()
+            if connected == true or connected == 1 then return true end
         end
         if type(NetworkMgr.isWifiOn) == "function" and NetworkMgr:isWifiOn() then return true end
-        if type(NetworkMgr.isConnected) == "function" and NetworkMgr:isConnected() then return true end
     end
     return true
 end
