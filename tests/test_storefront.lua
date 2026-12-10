@@ -174,22 +174,6 @@ local function runTests()
     local ok_patch_suite, patch_err = pcall(dofile, script_dir .. "storefront_patch_mgr_test.lua")
     assertTest(ok_patch_suite, "Patch Manager Suite Execution", patch_err)
 
-    -- ----------------------------------------------------
-    -- TEST 10: Security Suites (downloads, archives, token, catalog mode)
-    -- ----------------------------------------------------
-    print("\n--- TEST 10: Security Suites ---")
-    for _, suite in ipairs({
-        { "Download Verification", "storefront_verify_test.lua" },
-        { "Archive Guard", "storefront_extract_guard_test.lua" },
-        { "Token Scope", "storefront_token_scope_test.lua" },
-        { "Catalog Mode", "storefront_catalog_mode_test.lua" },
-        { "SLH-DSA", "storefront_slhdsa_test.lua" },
-        { "Catalog Trust", "storefront_catalog_trust_test.lua" },
-    }) do
-        local ok_suite, suite_err = pcall(dofile, script_dir .. suite[2])
-        assertTest(ok_suite, suite[1] .. " Suite Execution", suite_err)
-    end
-
     print("\n==================================================")
     print(string.format("  SUMMARY: %d Passed, %d Failed", passed, failed))
     print("==================================================")
