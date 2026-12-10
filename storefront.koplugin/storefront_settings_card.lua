@@ -539,7 +539,7 @@ function StorefrontSettingsCard.show(Storefront, initial_view, on_close)
         elseif current_view == "catalog" then
             -- Row 1: Catalog Source
             local catalog_mode = GitHubClient.getCatalogMode()
-            local catalog_mode_label = (catalog_mode == "static") and "Storefront" or _("Direct GitHub API")
+            local catalog_mode_label = (catalog_mode == "static") and "Storefront" or _("Direct GitHub API (deprecated)")
             local cat_widget = TextWidget:new{
                 text = catalog_mode_label,
                 face = Font:getFace("cfont", subtext_font_size),
@@ -549,6 +549,9 @@ function StorefrontSettingsCard.show(Storefront, initial_view, on_close)
                 local next_mode = (catalog_mode == "static") and "direct" or "static"
                 GitHubClient.setCatalogMode(next_mode)
                 renderView("catalog")
+                if next_mode == "direct" then
+                    InfoMessage:new{ text = _("Direct GitHub API mode will be removed in a future version. The Storefront catalog updates every hour."), timeout = 5 }:show()
+                end
             end)
 
             -- Row 2: Clear Cache
@@ -642,6 +645,28 @@ function StorefrontSettingsCard.show(Storefront, initial_view, on_close)
                 UIManager:show(token_dialog)
                 token_dialog:onShowKeyboard()
             end)
+
+            -- Row 6: Catalog signature (read-only)
+            local sig_labels = {
+                verified = _("Verified"),
+                missing = _("Not signed"),
+                invalid = _("Invalid"),
+            }
+            local sig_status = require("storefront_settings"):readSetting("catalog_sig_status")
+            local sig_widget = TextWidget:new{
+                text = sig_labels[sig_status] or _("Unknown"),
+                face = Font:getFace("cfont", subtext_font_size),
+                fgcolor = storefront_theme.color_label_dim,
+            }
+            add_row(content_vg, nil, _("Catalog signature"), sig_widget)
+
+            local fonts_sig_status = require("storefront_settings"):readSetting("fonts_sig_status")
+            local fonts_sig_widget = TextWidget:new{
+                text = sig_labels[fonts_sig_status] or _("Unknown"),
+                face = Font:getFace("cfont", subtext_font_size),
+                fgcolor = storefront_theme.color_label_dim,
+            }
+            add_row(content_vg, nil, _("Font catalog signature"), fonts_sig_widget)
 
         elseif current_view == "screensavers" then
             local StorefrontScreensaverMgr = require("storefront_screensaver_mgr")

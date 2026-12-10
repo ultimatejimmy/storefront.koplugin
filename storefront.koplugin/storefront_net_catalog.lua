@@ -15,14 +15,6 @@ local function getHttpModule(url)
     return require("socket.http")
 end
 
-local ok_cfg, StorefrontConfig = pcall(require, "storefront_config")
-if not ok_cfg then
-    ok_cfg, StorefrontConfig = pcall(require, "storefront_configuration")
-end
-if not ok_cfg then
-    StorefrontConfig = {}
-end
-
 local CatalogClient = {}
 
 -- Cache files are written with full error checks, so a full disk leaves a missing
@@ -38,7 +30,6 @@ local DEFAULT_CATALOG_URL = "https://ultimatejimmy.github.io/storefront.koplugin
 local USER_AGENT = "Mozilla/5.0 (compatible; KOReader-Storefront/1.0)"
 
 local StorefrontSettings = require("storefront_settings")
-local CATALOG_URL_KEY = "catalog_url"
 local CATALOG_ETAG_KEY = "catalog_etag"
 
 -- In the catalog subprocess, ETags go to this table instead of settings: the child's
@@ -103,6 +94,13 @@ end
 function CatalogClient.clearStoredEtag()
     StorefrontSettings:delSetting(CATALOG_ETAG_KEY)
     StorefrontSettings:flush()
+end
+
+-- The catalog URL used to be overridable by hand-editing settings. Clear any
+-- leftover value so those devices go back to the official catalog.
+if StorefrontSettings:readSetting("catalog_url") ~= nil then
+    StorefrontSettings:delSetting("catalog_url")
+    CatalogClient.clearStoredEtag()
 end
 
 local DEFAULT_SCREENSAVER_CATALOG_URL = "https://ultimatejimmy.github.io/storefront-screensavers/screensavers.unified.lite.json"
@@ -250,25 +248,7 @@ function CatalogClient.setLastFetchedScreensavers(timestamp)
 end
 
 function CatalogClient.getCatalogUrl()
-    local saved = StorefrontSettings:readSetting(CATALOG_URL_KEY)
-    if type(saved) == "string" and saved ~= "" then
-        return saved
-    end
-    if StorefrontConfig.catalog_url and StorefrontConfig.catalog_url ~= "" then
-        return StorefrontConfig.catalog_url
-    end
     return DEFAULT_CATALOG_URL
-end
-
-function CatalogClient.setCatalogUrl(url)
-    url = url and url:gsub("^%s+", ""):gsub("%s+$", "") or ""
-    if url == "" or url == DEFAULT_CATALOG_URL then
-        StorefrontSettings:delSetting(CATALOG_URL_KEY)
-    else
-        StorefrontSettings:saveSetting(CATALOG_URL_KEY, url)
-    end
-    CatalogClient.clearStoredEtag()
-    StorefrontSettings:flush()
 end
 
 local function newTableSink(target)
@@ -383,9 +363,73 @@ local function requestWithRedirects(target_url, sink_fn, extra_headers)
     return false, "too many redirects", nil
 end
 
+--- Like saveEtag, for numbers: goes through the parent when in the subprocess.
+local function saveNumber(key, value)
+    if CatalogClient._count_sink then
+        CatalogClient._count_sink[key] = string.format("%.0f", value)
+        return
+    end
+    StorefrontSettings:saveSetting(key, value)
+    StorefrontSettings:flush()
+end
+
+--- Checks a catalog's signature and records the result for Settings.
+--- Informational for now: nothing is blocked, and no error here affects the fetch.
+--- @param kind string "catalog" or "fonts"
+local function checkCatalogSignature(catalog_url, catalog_sha256, kind)
+    local prefix = kind .. "_sig_"
+    local ok, err = pcall(function()
+        local Trust = require("storefront_catalog_trust")
+        local chunks = {}
+        local sig_url = Trust.sigUrlFor(catalog_url)
+        if sig_url then
+            local req_ok, res_code = requestWithRedirects(sig_url, function()
+                chunks = {}
+                return newTableSink(chunks)
+            end)
+            local code = tonumber(res_code)
+            if code == 404 then
+                chunks = {}
+            elseif not (req_ok and code == 200) then
+                -- Couldn't ask. Keep the previous result.
+                logger.warn("Storefront: could not fetch " .. kind .. " signature", tostring(res_code))
+                return
+            end
+        end
+
+        local started = os.clock()
+        local status, info = Trust.verify(catalog_sha256, table.concat(chunks),
+            StorefrontSettings:readSetting(prefix .. "last_generated_at"),
+            kind == "fonts" and Trust.FONT_KEYS or Trust.KEYS)
+        local ms = math.floor((os.clock() - started) * 1000)
+
+        saveEtag(prefix .. "status", status)
+        saveNumber(prefix .. "check_ms", ms)
+        if status == "verified" then
+            saveNumber(prefix .. "last_generated_at", info)
+        end
+        local msg = string.format("Storefront: %s signature %s in %d ms%s", kind, status, ms,
+            status == "verified" and "" or (" (" .. tostring(info) .. ")"))
+        logger.info(msg)
+        if StorefrontLogger then StorefrontLogger.info(msg) end
+    end)
+    if not ok then
+        logger.warn("Storefront: " .. kind .. " signature check failed:", tostring(err))
+        saveEtag(prefix .. "status", "error")
+    end
+end
+
+--- After a failed signature check, download the catalog again even if it hasn't
+--- changed: a "not modified" reply would leave the failure showing indefinitely.
+local function signatureNeedsRecheck(kind)
+    local status = StorefrontSettings:readSetting(kind .. "_sig_status")
+    return status == "invalid" or status == "error"
+end
+
 function CatalogClient.fetchCatalog(url_to_fetch)
     local urls_to_try = {}
-    local primary_url = url_to_fetch or CatalogClient.getCatalogUrl()
+    -- Only the official catalog and its official fallback are ever fetched.
+    local primary_url = (url_to_fetch == FALLBACK_CATALOG_URL) and FALLBACK_CATALOG_URL or DEFAULT_CATALOG_URL
     table.insert(urls_to_try, primary_url)
     if primary_url ~= FALLBACK_CATALOG_URL then
         table.insert(urls_to_try, FALLBACK_CATALOG_URL)
@@ -393,7 +437,7 @@ function CatalogClient.fetchCatalog(url_to_fetch)
 
     local etag = nil
     local cache_peek = Cache.peekCount or Cache.countRepos
-    if cache_peek("plugin") > 0 then
+    if cache_peek("plugin") > 0 and not signatureNeedsRecheck("catalog") then
         etag = CatalogClient.getStoredEtag()
     end
 
@@ -424,6 +468,8 @@ function CatalogClient.fetchCatalog(url_to_fetch)
             local body = table.concat(response_body)
             local ok_dec, parsed = pcall(json.decode, body)
             if ok_dec and type(parsed) == "table" and parsed.plugins then
+                local ok_sha, sha = pcall(function() return require("ffi/sha2").sha256(body) end)
+                if ok_sha then checkCatalogSignature(target_url, sha, "catalog") end
                 return parsed, nil
             else
                 logger.warn("Storefront catalog decode error from", target_url)
@@ -507,7 +553,8 @@ end
 
 function CatalogClient.fetchCatalogToFile(url_to_fetch, dest_path)
     local urls_to_try = {}
-    local primary_url = url_to_fetch or CatalogClient.getCatalogUrl()
+    -- Only the official catalog and its official fallback are ever fetched.
+    local primary_url = (url_to_fetch == FALLBACK_CATALOG_URL) and FALLBACK_CATALOG_URL or DEFAULT_CATALOG_URL
     table.insert(urls_to_try, primary_url)
     if primary_url ~= FALLBACK_CATALOG_URL then
         table.insert(urls_to_try, FALLBACK_CATALOG_URL)
@@ -515,7 +562,7 @@ function CatalogClient.fetchCatalogToFile(url_to_fetch, dest_path)
 
     local etag = nil
     local cache_peek = Cache.peekCount or Cache.countRepos
-    if cache_peek("plugin") > 0 then
+    if cache_peek("plugin") > 0 and not signatureNeedsRecheck("catalog") then
         etag = CatalogClient.getStoredEtag()
     end
 
@@ -553,6 +600,8 @@ function CatalogClient.fetchCatalogToFile(url_to_fetch, dest_path)
             if type(new_etag) == "string" and new_etag ~= "" then
                 CatalogClient.setStoredEtag(new_etag)
             end
+            local sha = require("storefront_verify").hashFile(dest_path, "sha256")
+            if sha then checkCatalogSignature(target_url, sha, "catalog") end
             return true, "updated"
         else
             os.remove(dest_path)
@@ -805,7 +854,7 @@ function CatalogClient.fetchFontsCatalogToFile(dest_path)
     }
 
     local etag = nil
-    if CatalogClient.hasDedicatedFontsCatalog() then
+    if CatalogClient.hasDedicatedFontsCatalog() and not signatureNeedsRecheck("fonts") then
         etag = CatalogClient.getStoredFontsCatalogEtag()
     end
 
@@ -849,6 +898,8 @@ function CatalogClient.fetchFontsCatalogToFile(dest_path)
                 CatalogClient.setStoredFontsCatalogEtag(new_etag)
             end
             if StorefrontLogger then StorefrontLogger.info("Storefront: fonts catalog downloaded successfully (HTTP 200)") end
+            local sha = require("storefront_verify").hashFile(dest_path, "sha256")
+            if sha then checkCatalogSignature(target_url, sha, "fonts") end
             return true, "updated"
         else
             os.remove(dest_path)
@@ -1412,6 +1463,7 @@ function CatalogClient.processFontsDataToStaging(fonts, staging_fonts_file, fetc
             stars = tonumber(repo.stargazers_count) or tonumber(repo.stars) or 0,
             downloads = tonumber(repo.downloads) or 0,
             download_url = tostring(repo.download_url or ""),
+            digest = type(repo.digest) == "string" and repo.digest or nil,
             html_url = tostring(repo.html_url or ""),
             fetched_at = fetched_at,
             data = repo,
@@ -1441,6 +1493,7 @@ function CatalogClient.extractFontPreviewsArchive(bundle_path, target_dir)
     if not (ok_arch and Archiver and Archiver.Reader) then
         return false
     end
+    local Guard = require("storefront_extract_guard")
     local extracted_any = false
     pcall(function()
         local reader = Archiver.Reader:new()
@@ -1449,7 +1502,7 @@ function CatalogClient.extractFontPreviewsArchive(bundle_path, target_dir)
             for entry in reader:iterate() do
                 if entry.mode == "file" then
                     local f_path = entry.path
-                    if f_path:match("%.ttf$") or f_path:match("%.otf$") then
+                    if (f_path:match("%.ttf$") or f_path:match("%.otf$")) and Guard.isSafeRelPath(f_path) then
                         local dst_sub = target_dir .. "/" .. f_path
                         local parent = dst_sub:match("^(.*)/")
                         if parent and parent ~= "" then util.makePath(parent) end
@@ -1513,7 +1566,7 @@ function CatalogClient.fetchAndUpdateCacheAsync(url_to_fetch, callback, is_backg
     local ok_ffi, ffiutil = pcall(require, "ffi/util")
     if not ok_ffi then ok_ffi, ffiutil = pcall(require, "ffiutil") end
 
-    local target_url = url_to_fetch or CatalogClient.getCatalogUrl()
+    local target_url = CatalogClient.getCatalogUrl()
     local ss_target_url = DEFAULT_SCREENSAVER_CATALOG_URL
     logger.info("Storefront: starting background catalog fetch from", target_url, "and screensavers from", ss_target_url)
     if StorefrontLogger then

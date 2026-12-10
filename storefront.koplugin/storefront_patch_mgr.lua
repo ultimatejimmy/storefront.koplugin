@@ -710,6 +710,17 @@ function M:init(Storefront)
             end
             return
         end
+        if not require("storefront_extract_guard").isSafePatchFilename(target_filename) then
+            require("logger").warn("Storefront: refusing unsafe patch filename", tostring(target_filename))
+            local cb = self.pending_patch_install and self.pending_patch_install.batch_callback
+            self.pending_patch_install = nil
+            if cb then
+                cb(false, "Invalid patch file name")
+            else
+                UIManager:show(InfoMessage:new{ text = _("Invalid patch file name."), timeout = 5 })
+            end
+            return
+        end
         local target_path = PATCHES_ROOT .. "/" .. target_filename
         local size_str = (patch and patch.size and patch.size > 0)
             and string.format(" (%d KB)", math.floor(patch.size / 1024))
@@ -733,7 +744,10 @@ function M:init(Storefront)
         Trapper:wrap(function()
             local stop_progress = startDownloadProgress(trap_widget, dl_msg, target_path, patch and patch.size)
             local completed, res = Trapper:dismissableRunInSubprocess(function()
-                local dl_ok, dl_err = StorefrontInstaller.downloadToFile(raw_url, target_path)
+                local dl_ok, dl_err = StorefrontInstaller.downloadToFile(raw_url, target_path, {
+                    expected = require("storefront_verify").fromPatch(patch),
+                    max_bytes = patch and patch.size,
+                })
                 return { ok = dl_ok, err = dl_err }
             end, trap_widget)
             stop_progress()

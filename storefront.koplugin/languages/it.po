@@ -433,6 +433,10 @@ msgstr "Aggiornamento catalogo già in corso in background."
 msgid "Catalog refresh is already in progress."
 msgstr "Aggiornamento del catalogo già in corso."
 
+# en-hash: d46f3f65b68dd7b3380c2fc9407639b4
+msgid "Catalog signature"
+msgstr "Firma del catalogo"
+
 # en-hash: 646e1f1324e200b3910e35ea3f015960
 msgid "Catalog source"
 msgstr "Origine catalogo"
@@ -825,9 +829,17 @@ msgstr "Eliminati %d file README in cache; %d non riusciti."
 msgid "Deleted '%s'."
 msgstr "'%s' eliminato."
 
-# en-hash: d76149b30a3ec56e39b839c43f7356e1
-msgid "Direct GitHub API"
-msgstr "API GitHub diretta"
+# en-hash: f054e6d3a522b6189fb17855c75eb2fd
+msgid "Direct GitHub API (deprecated)"
+msgstr "API GitHub diretta (obsoleta)"
+
+# en-hash: 434a92610a0a73cffac1a03be0099df3
+msgid "Direct GitHub API mode will be removed in a future version. The Storefront catalog now updates every hour.\n\nIf you rely on Direct API mode, please tell us why:\n%s"
+msgstr "La modalità API GitHub diretta sarà rimossa in una versione futura. Il catalogo Storefront ora si aggiorna ogni ora.\n\nSe ti serve questa modalità, dicci perché:\n%s"
+
+# en-hash: c64146a64fe5f1cb82b22d589753ed36
+msgid "Direct GitHub API mode will be removed in a future version. The Storefront catalog updates every hour."
+msgstr "La modalità API GitHub diretta sarà rimossa in una versione futura. Il catalogo Storefront si aggiorna ogni ora."
 
 # en-hash: bcfaccebf745acfd5e75351095a5394a
 msgid "Disable"
@@ -904,6 +916,10 @@ msgstr "Opzioni di download — %s"
 # en-hash: 7d3fa636928d0df549cd855a7386d3af
 msgid "Download options — %s (%s)"
 msgstr "Opzioni di download — %s (%s)"
+
+# en-hash: 5fa4cfa1a6f6266dad0f81b3fe890057
+msgid "Download verification failed. The file did not match the expected checksum."
+msgstr "Verifica del download non riuscita. Il file non corrisponde al checksum previsto."
 
 # en-hash: e85285aa51f48a24767f5aad52bb0211
 msgid "Downloaded %d wallpapers (%d failed)."
@@ -1229,6 +1245,10 @@ msgstr "Font"
 msgid "Font '%s' deleted."
 msgstr "Font '%s' eliminato."
 
+# en-hash: e53d3396d2e6e10579c3f6766869ea4c
+msgid "Font catalog signature"
+msgstr "Firma catalogo caratteri"
+
 # en-hash: 717e550de76db6127ae7dd11389f0976
 msgid "Font files not found for %s."
 msgstr "File di font non trovati per %s."
@@ -1441,6 +1461,10 @@ msgstr "Installazione di %s…"
 msgid "Insufficient storage space to download %d wallpapers.\n\nRequired: %s\nAvailable: %s"
 msgstr "Spazio di archiviazione insufficiente per scaricare %d sfondi.\n\nRichiesto: %s\nDisponibile: %s"
 
+# en-hash: 4bbb8f967da6d1a610596d7257179c2b
+msgid "Invalid"
+msgstr "Non valida"
+
 # en-hash: ce90675d97fd997c33b628127c70ee68
 msgid "Invalid archive reader"
 msgstr "Lettore di archivi non valido"
@@ -1449,9 +1473,17 @@ msgstr "Lettore di archivi non valido"
 msgid "Invalid extraction parameters"
 msgstr "Parametri di estrazione non validi"
 
+# en-hash: a85f373f79485ab7e0b1553c4310327a
+msgid "Invalid patch file name."
+msgstr "Nome file della patch non valido."
+
 # en-hash: e9de67466fdd1133ec97e3390e4474f0
 msgid "Invalid patch target filename."
 msgstr "Nome file di destinazione della patch non valido."
+
+# en-hash: ca4bb0fb393180c3c02f96665eef831e
+msgid "Invalid plugin archive."
+msgstr "Archivio del plugin non valido."
 
 # en-hash: eccf3939b72861834197e6233af9d5d9
 msgid "Invalid selection."
@@ -1480,6 +1512,10 @@ msgstr "L'ultima volta KOReader si è chiuso inaspettatamente mentre la memoria 
 # en-hash: d6abce445dbe1467dd4172f4933b419a
 msgid "KOReader closed unexpectedly last time."
 msgstr "L'ultima volta KOReader si è chiuso inaspettatamente."
+
+# en-hash: c8c81675e90dfd09fe7debb682b369a7
+msgid "Keep for now"
+msgstr "Mantieni per ora"
 
 # en-hash: 6ae8e1a8a7c0ed909275ac9b2f85ab55
 msgid "Last Updated (Newest)"
@@ -1936,6 +1972,10 @@ msgstr "Non associato a un repository."
 # en-hash: 9ba66a9f92056682b7d86a38b4bc18c0
 msgid "Not set"
 msgstr "Non impostato"
+
+# en-hash: caa8ea1127b2b7c0610d7505036d25a3
+msgid "Not signed"
+msgstr "Non firmato"
 
 # en-hash: b824b95a16fec03d414f383007c2418c
 msgid "Note: Archive contained extra plugin folder(s) that were skipped: %s"
@@ -2561,6 +2601,10 @@ msgstr "Condividi su Cloud"
 msgid "Share via Cloud Shortcode…"
 msgstr "Condividi tramite codice breve Cloud…"
 
+# en-hash: f1ab56dad3c69f1cfd47f4826a2bcb90
+msgid "Show QR code"
+msgstr "Mostra codice QR"
+
 # en-hash: e07a73b7f6a6887a98684040bfebc396
 msgid "Show needs update"
 msgstr "Mostra aggiornamenti disponibili"
@@ -2736,6 +2780,10 @@ msgstr "Invio voto..."
 # en-hash: df30b0a7f63ac7248425b965ff0c47b8
 msgid "Successfully updated %d item(s)."
 msgstr "Aggiornati con successo %d elementi."
+
+# en-hash: f94a124be947faa0d6268b8a81be20b0
+msgid "Switch to catalog"
+msgstr "Passa al catalogo"
 
 # en-hash: 5b0930e019a80668fb3a71f966038113
 msgid "Switch to installed patches"
@@ -3020,6 +3068,10 @@ msgstr "Utente"
 # en-hash: a07df8665a5e8ade90f822d03b1ad148
 msgid "User Installed"
 msgstr "Utente"
+
+# en-hash: 3f68e67dc6c397aaa9d1c24c356f754f
+msgid "Verified"
+msgstr "Verificata"
 
 # en-hash: c75e442b6637b50312241c2ed46ef563
 msgid "Verifying repository %s/%s..."

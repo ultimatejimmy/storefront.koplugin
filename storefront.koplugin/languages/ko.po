@@ -433,6 +433,10 @@ msgstr "카탈로그 새로고침이 이미 백그라운드에서 진행 중입�
 msgid "Catalog refresh is already in progress."
 msgstr "카탈로그 새로 고침이 이미 진행 중입니다."
 
+# en-hash: d46f3f65b68dd7b3380c2fc9407639b4
+msgid "Catalog signature"
+msgstr "카탈로그 서명"
+
 # en-hash: 646e1f1324e200b3910e35ea3f015960
 msgid "Catalog source"
 msgstr "카탈로그 소스"
@@ -825,9 +829,17 @@ msgstr "캐시된 README 파일 %d개 삭제 완료 (%d개 실패)."
 msgid "Deleted '%s'."
 msgstr "'%s'이(가) 삭제되었습니다."
 
-# en-hash: d76149b30a3ec56e39b839c43f7356e1
-msgid "Direct GitHub API"
-msgstr "직접 GitHub API"
+# en-hash: f054e6d3a522b6189fb17855c75eb2fd
+msgid "Direct GitHub API (deprecated)"
+msgstr "GitHub API 직접 (지원 중단)"
+
+# en-hash: 434a92610a0a73cffac1a03be0099df3
+msgid "Direct GitHub API mode will be removed in a future version. The Storefront catalog now updates every hour.\n\nIf you rely on Direct API mode, please tell us why:\n%s"
+msgstr "GitHub API 직접 모드는 향후 버전에서 제거됩니다. 이제 Storefront 카탈로그는 매시간 업데이트됩니다.\n\n직접 모드가 필요하다면 이유를 알려 주세요:\n%s"
+
+# en-hash: c64146a64fe5f1cb82b22d589753ed36
+msgid "Direct GitHub API mode will be removed in a future version. The Storefront catalog updates every hour."
+msgstr "GitHub API 직접 모드는 향후 버전에서 제거됩니다. Storefront 카탈로그는 매시간 업데이트됩니다."
 
 # en-hash: bcfaccebf745acfd5e75351095a5394a
 msgid "Disable"
@@ -904,6 +916,10 @@ msgstr "다운로드 옵션 — %s"
 # en-hash: 7d3fa636928d0df549cd855a7386d3af
 msgid "Download options — %s (%s)"
 msgstr "다운로드 옵션 — %s (%s)"
+
+# en-hash: 5fa4cfa1a6f6266dad0f81b3fe890057
+msgid "Download verification failed. The file did not match the expected checksum."
+msgstr "다운로드 검증에 실패했습니다. 파일이 예상 체크섬과 일치하지 않습니다."
 
 # en-hash: e85285aa51f48a24767f5aad52bb0211
 msgid "Downloaded %d wallpapers (%d failed)."
@@ -1229,6 +1245,10 @@ msgstr "폰트"
 msgid "Font '%s' deleted."
 msgstr "폰트 '%s'이(가) 삭제되었습니다."
 
+# en-hash: e53d3396d2e6e10579c3f6766869ea4c
+msgid "Font catalog signature"
+msgstr "글꼴 카탈로그 서명"
+
 # en-hash: 717e550de76db6127ae7dd11389f0976
 msgid "Font files not found for %s."
 msgstr "%s의 폰트 파일을 찾을 수 없습니다."
@@ -1441,6 +1461,10 @@ msgstr "%s 설치 중…"
 msgid "Insufficient storage space to download %d wallpapers.\n\nRequired: %s\nAvailable: %s"
 msgstr "배경화면 %d개를 다운로드할 공간이 부족합니다.\n\n필요한 용량: %s\n사용 가능: %s"
 
+# en-hash: 4bbb8f967da6d1a610596d7257179c2b
+msgid "Invalid"
+msgstr "잘못됨"
+
 # en-hash: ce90675d97fd997c33b628127c70ee68
 msgid "Invalid archive reader"
 msgstr "유효하지 않은 압축 리더"
@@ -1449,9 +1473,17 @@ msgstr "유효하지 않은 압축 리더"
 msgid "Invalid extraction parameters"
 msgstr "유효하지 않은 압축 해제 매개변수"
 
+# en-hash: a85f373f79485ab7e0b1553c4310327a
+msgid "Invalid patch file name."
+msgstr "잘못된 패치 파일 이름입니다."
+
 # en-hash: e9de67466fdd1133ec97e3390e4474f0
 msgid "Invalid patch target filename."
 msgstr "유효하지 않은 패치 대상 파일 이름입니다."
+
+# en-hash: ca4bb0fb393180c3c02f96665eef831e
+msgid "Invalid plugin archive."
+msgstr "잘못된 플러그인 압축 파일입니다."
 
 # en-hash: eccf3939b72861834197e6233af9d5d9
 msgid "Invalid selection."
@@ -1480,6 +1512,10 @@ msgstr "지난번에 메모리가 부족한 상태에서 KOReader가 예기치 �
 # en-hash: d6abce445dbe1467dd4172f4933b419a
 msgid "KOReader closed unexpectedly last time."
 msgstr "지난번에 KOReader가 예기치 않게 종료되었습니다."
+
+# en-hash: c8c81675e90dfd09fe7debb682b369a7
+msgid "Keep for now"
+msgstr "일단 유지"
 
 # en-hash: 6ae8e1a8a7c0ed909275ac9b2f85ab55
 msgid "Last Updated (Newest)"
@@ -1936,6 +1972,10 @@ msgstr "저장소와 매칭되지 않았습니다."
 # en-hash: 9ba66a9f92056682b7d86a38b4bc18c0
 msgid "Not set"
 msgstr "설정되지 않음"
+
+# en-hash: caa8ea1127b2b7c0610d7505036d25a3
+msgid "Not signed"
+msgstr "서명 없음"
 
 # en-hash: b824b95a16fec03d414f383007c2418c
 msgid "Note: Archive contained extra plugin folder(s) that were skipped: %s"
@@ -2561,6 +2601,10 @@ msgstr "클라우드 공유"
 msgid "Share via Cloud Shortcode…"
 msgstr "클라우드 단축 코드로 공유…"
 
+# en-hash: f1ab56dad3c69f1cfd47f4826a2bcb90
+msgid "Show QR code"
+msgstr "QR 코드 보기"
+
 # en-hash: e07a73b7f6a6887a98684040bfebc396
 msgid "Show needs update"
 msgstr "업데이트 필요 항목 표시"
@@ -2736,6 +2780,10 @@ msgstr "투표 제출 중..."
 # en-hash: df30b0a7f63ac7248425b965ff0c47b8
 msgid "Successfully updated %d item(s)."
 msgstr "%d개 항목 업데이트 성공."
+
+# en-hash: f94a124be947faa0d6268b8a81be20b0
+msgid "Switch to catalog"
+msgstr "카탈로그로 전환"
 
 # en-hash: 5b0930e019a80668fb3a71f966038113
 msgid "Switch to installed patches"
@@ -3020,6 +3068,10 @@ msgstr "사용자"
 # en-hash: a07df8665a5e8ade90f822d03b1ad148
 msgid "User Installed"
 msgstr "사용자 설치됨"
+
+# en-hash: 3f68e67dc6c397aaa9d1c24c356f754f
+msgid "Verified"
+msgstr "확인됨"
 
 # en-hash: c75e442b6637b50312241c2ed46ef563
 msgid "Verifying repository %s/%s..."

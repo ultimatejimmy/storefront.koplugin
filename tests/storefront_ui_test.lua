@@ -2782,6 +2782,43 @@ end
         MainStorefront._installed_tab_items_cache = nil
     end
 
+    -- Direct API deprecation notice: shown once, and only in direct mode
+    do
+        local MainStorefront = require("main")
+        local GitHubMock = package.loaded["storefront_net_github"]
+        local Settings = require("storefront_settings")
+        local UIManagerMock = package.loaded["ui/uimanager"]
+        local orig_is_direct = GitHubMock.isDirectApiEnabled
+        local orig_show, orig_schedule = UIManagerMock.show, UIManagerMock.scheduleIn
+
+        local shown = {}
+        UIManagerMock.show = function(_, widget) table.insert(shown, widget) end
+        UIManagerMock.scheduleIn = function(_, _, fn) fn() end
+        Settings:saveSetting("direct_api_notice_shown", nil)
+
+        GitHubMock.isDirectApiEnabled = function() return false end
+        MainStorefront:maybeShowDirectApiNotice()
+        check("No direct API notice in catalog mode", #shown, 0)
+
+        GitHubMock.isDirectApiEnabled = function() return true end
+        MainStorefront:maybeShowDirectApiNotice()
+        check("Direct API notice shown in direct mode", #shown, 1)
+        MainStorefront:maybeShowDirectApiNotice()
+        check("Direct API notice is not repeated", #shown, 1)
+
+        local qr_button = shown[1].other_buttons and shown[1].other_buttons[1][1]
+        local orig_qr = package.loaded["ui/widget/qrmessage"]
+        package.loaded["ui/widget/qrmessage"] = { new = function(_, o) return o end }
+        if qr_button then qr_button.callback() end
+        check("QR button shows the feedback link", shown[2] and shown[2].text,
+            "https://github.com/ultimatejimmy/storefront.koplugin/discussions")
+        package.loaded["ui/widget/qrmessage"] = orig_qr
+
+        Settings:saveSetting("direct_api_notice_shown", nil)
+        GitHubMock.isDirectApiEnabled = orig_is_direct
+        UIManagerMock.show, UIManagerMock.scheduleIn = orig_show, orig_schedule
+    end
+
 if failures > 0 then
     print(string.format("UI TESTS FAILED: %d errors", failures))
     os.exit(1)

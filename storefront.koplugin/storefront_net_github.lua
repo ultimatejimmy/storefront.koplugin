@@ -102,9 +102,6 @@ function GitHubClient.getCatalogMode()
     if saved == "direct" or saved == "static" then
         return saved
     end
-    if GitHubClient.hasAuthToken() then
-        return "direct"
-    end
     return "static"
 end
 
@@ -120,6 +117,18 @@ end
 function GitHubClient.isDirectApiEnabled()
     return GitHubClient.getCatalogMode() == "direct"
 end
+
+-- Saving a token used to switch on Direct API mode by itself. Record that choice
+-- once for anyone already in it, so removing the default doesn't move them.
+function GitHubClient.migrateCatalogModeDefault()
+    if AuthSettings:readSetting("catalog_mode_migrated_v1") then return end
+    if AuthSettings:readSetting(CATALOG_MODE_KEY) == nil and GitHubClient.getToken() then
+        AuthSettings:saveSetting(CATALOG_MODE_KEY, "direct")
+    end
+    AuthSettings:saveSetting("catalog_mode_migrated_v1", true)
+    AuthSettings:flush()
+end
+GitHubClient.migrateCatalogModeDefault()
 
 -- Saves (or, when token is nil/empty, clears) the PAT entered via the
 -- Settings UI.
@@ -189,6 +198,48 @@ local function makeHttpError(code, body, headers)
     }
 end
 
+local REDIRECT_CODES = { [301] = true, [302] = true, [303] = true, [307] = true, [308] = true }
+
+local function isApiHost(target)
+    return type(target) == "string" and target:match("^https://api%.github%.com/") ~= nil
+end
+
+--- GETs a URL into response_body, adding the token only for api.github.com.
+--- Redirects are followed by hand: LuaSocket would forward the token to any host.
+local function requestWithAuth(target, headers, response_body)
+    local code, resp_headers
+    for _ = 1, 5 do
+        local send = {}
+        for key, value in pairs(headers) do send[key] = value end
+        if isApiHost(target) then
+            for key, value in pairs(getAuthHeaders() or {}) do send[key] = value end
+        end
+        for i = #response_body, 1, -1 do response_body[i] = nil end
+
+        local http_mod = getHttpModule(target)
+        code, resp_headers = nil, nil
+        pcall(function()
+            local _, req_code, req_headers = http_mod.request{
+                url = target,
+                headers = send,
+                sink = newTableSink(response_body),
+                redirect = false,
+            }
+            code = req_code
+            resp_headers = req_headers
+        end)
+
+        local location = resp_headers and resp_headers.location
+        if not (location and REDIRECT_CODES[tonumber(code)]) then break end
+        if location:match("^/[^/]") then
+            location = target:match("^(https://[^/]+)") .. location
+        end
+        if not location:match("^https://") then break end
+        target = location
+    end
+    return code, resp_headers
+end
+
 local function request(path, query, opts)
     local response_body = {}
     local target = BASE_URL .. path
@@ -205,27 +256,12 @@ local function request(path, query, opts)
             headers[key] = value
         end
     end
-    local auth_headers = getAuthHeaders()
-    if auth_headers then
-        for key, value in pairs(auth_headers) do
-            headers[key] = value
-        end
-    end
-    local http_mod = getHttpModule(target)
     local code
     local resp_headers
     local block_to = (opts and opts.block_timeout) or custom_block_timeout or socketutil.FILE_BLOCK_TIMEOUT
     local total_to = (opts and opts.total_timeout) or custom_total_timeout or socketutil.FILE_TOTAL_TIMEOUT
     socketutil:set_timeout(block_to, total_to)
-    pcall(function()
-        local _, req_code, req_headers = http_mod.request{
-            url = target,
-            headers = headers,
-            sink = newTableSink(response_body),
-        }
-        code = req_code
-        resp_headers = req_headers
-    end)
+    code, resp_headers = requestWithAuth(target, headers, response_body)
     socketutil:reset_timeout()
     local body = table.concat(response_body)
     return tonumber(code) or 0, body, resp_headers
@@ -853,20 +889,8 @@ function GitHubClient.fetchReadmeHtml(owner, repo)
         ["Accept"] = "application/vnd.github.html",
         ["User-Agent"] = USER_AGENT,
     }
-    local auth_headers = getAuthHeaders()
-    if auth_headers then
-        for key, value in pairs(auth_headers) do headers[key] = value end
-    end
-    local target_http_mod = getHttpModule(target)
-    local code
     socketutil:set_timeout(socketutil.FILE_BLOCK_TIMEOUT, socketutil.FILE_TOTAL_TIMEOUT)
-    pcall(function()
-        _, code = target_http_mod.request{
-            url = target,
-            headers = headers,
-            sink = newTableSink(response_body),
-        }
-    end)
+    local code = requestWithAuth(target, headers, response_body)
     socketutil:reset_timeout()
     local body = table.concat(response_body)
     if tonumber(code) == 200 and body ~= "" then

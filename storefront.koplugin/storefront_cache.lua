@@ -305,6 +305,7 @@ function Cache.storeRepos(kind, repos, custom_fetched_at, custom_generated_ts)
             record.category = tostring(repo.category or "Serif")
             record.license = tostring(repo.license or "OFL")
             record.download_url = tostring(repo.download_url or "")
+            record.digest = type(repo.digest) == "string" and repo.digest or nil
         end
         table.insert(list, record)
     end
