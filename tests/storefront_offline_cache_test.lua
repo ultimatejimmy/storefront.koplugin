@@ -4,7 +4,8 @@ package.path = script_dir .. "../storefront.koplugin/?.lua;" .. script_dir .. "?
 local scenario = assert(os.getenv("CACHE_SCENARIO"), "CACHE_SCENARIO environment variable required")
 assert(scenario == "plugin-only" or scenario == "patch-only"
     or scenario == "complete" or scenario == "empty"
-    or scenario == "worker-inspection" or scenario == "direct-plugin-only",
+    or scenario == "worker-inspection" or scenario == "direct-plugin-only"
+    or scenario == "no-bundled-patches",
     "unknown cache scenario")
 local ok_json, json = pcall(require, "libs/libkoreader-dkjson")
 if not ok_json or not json then
@@ -124,13 +125,40 @@ elseif scenario == "complete" then
     writeCache("patches", original_patches)
     writeCache("fonts", original_fonts)
 elseif scenario == "empty" then
+elseif scenario == "no-bundled-patches" then
+    writeCache("plugins", original_plugins)
+    writeCache("fonts", original_fonts)
+    -- Mirrors the shipped catalog.json, which declares zero patches in its stats
+    local file = assert(io.open(bundled_path, "wb"))
+    file:write('{"version":1,"stats":{"total_plugins":1,"total_patches":0,"total_fonts":1},"plugins":[{"id":9001,"name":"bundled-plugin"}],"fonts":[{"id":9003,"name":"bundled-font"}]}')
+    file:close()
 elseif scenario == "worker-inspection" or scenario == "direct-plugin-only" then
     writeCache("plugins", original_plugins)
 else
     error("unknown scenario: " .. tostring(scenario))
 end
 
-if scenario == "worker-inspection" then
+if scenario == "no-bundled-patches" then
+    local decodes = 0
+    local real_decode = json.decode
+    json.decode = function(text, ...)
+        if type(text) == "string" and text:find('"total_patches"', 1, true) then decodes = decodes + 1 end
+        return real_decode(text, ...)
+    end
+    local ok, _, changed = CatalogClient.loadBundledCatalog()
+    check("Re-seed with nothing to add succeeds without changes",
+        ok == true and changed == false, string.format("ok=%s changed=%s", tostring(ok), tostring(changed)))
+    check("Re-seed with nothing to add never decodes the bundled catalog",
+        decodes == 0, string.format("decodes=%d", decodes))
+    check("Re-seed with nothing to add writes no patch file", readRepos("patches") == nil)
+
+    os.remove(cache_root .. "/cache/Storefront/storefront_plugins.json")
+    Cache.purgeMem()
+    local _, _, first = CatalogClient.loadBundledCatalog()
+    local _, _, second = CatalogClient.loadBundledCatalog()
+    check("Empty plugin cache is re-seeded exactly once",
+        first == true and second == false, string.format("first=%s second=%s", tostring(first), tostring(second)))
+elseif scenario == "worker-inspection" then
     local count = nil
     if type(Cache.peekCount) == "function" then
         count = Cache.peekCount("plugin")
@@ -196,9 +224,10 @@ else
             string.format("font=%s", tostring(fonts and fonts[1] and fonts[1].repo_id)))
         check("Complete cache does not read bundled catalog",
             bundled_reads == 0, string.format("bundled_reads=%d", bundled_reads))
-        check("Complete cache has no missing categories",
-            Cache.hasAnyMissing() == false,
-            string.format("missing=%s", tostring(Cache.hasAnyMissing())))
+        local ok, _, changed = CatalogClient.loadBundledCatalog()
+        check("Complete cache re-seed is a no-op",
+            ok == true and changed == false and bundled_reads == 0,
+            string.format("changed=%s reads=%d", tostring(changed), bundled_reads))
     elseif scenario == "empty" then
         check("Empty cache seeds plugins",
             plugins and plugins[1] and plugins[1].repo_id == 9001,

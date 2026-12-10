@@ -2086,18 +2086,58 @@ function CatalogClient.getBundledCollectionsPath()
     return nil
 end
 
+local BUNDLE_STAT_KEYS = { plugin = "total_plugins", patch = "total_patches", font = "total_fonts" }
+
+-- Categories the bundled file declares empty in its leading "stats" block.
+-- Reading the head avoids decoding the whole catalog just to find nothing to add.
+local function bundledEmptyKinds(path)
+    local empty = {}
+    local f = io.open(path, "rb")
+    if not f then return empty end
+    local head = f:read(512) or ""
+    f:close()
+    for kind, key in pairs(BUNDLE_STAT_KEYS) do
+        if tonumber(head:match('"' .. key .. '"%s*:%s*(%d+)')) == 0 then
+            empty[kind] = true
+        end
+    end
+    return empty
+end
+
+--- Fills empty cache categories from the bundled catalog.
+---@return boolean ok, string|nil err, boolean|nil changed  changed is true only if something was written
 function CatalogClient.loadBundledCatalog(preserve_kinds)
     preserve_kinds = type(preserve_kinds) == "table" and preserve_kinds or {}
+    local missing = {}
     for _, kind in ipairs({ "plugin", "patch", "font" }) do
         if preserve_kinds[kind] == nil and Cache.peekCount(kind) > 0 then
             preserve_kinds[kind] = true
         end
+        if not preserve_kinds[kind] then
+            table.insert(missing, kind)
+        end
+    end
+    if #missing == 0 then
+        return true, nil, false
     end
 
     local path = CatalogClient.getBundledCatalogPath()
     if not path then
         logger.warn("Storefront: bundled catalog.json not found")
         return false, "bundled catalog.json not found"
+    end
+
+    local empty_in_bundle = bundledEmptyKinds(path)
+    local can_fill = false
+    for _, kind in ipairs(missing) do
+        if empty_in_bundle[kind] then
+            preserve_kinds[kind] = true
+        else
+            can_fill = true
+        end
+    end
+    if not can_fill then
+        return true, nil, false
     end
 
     local f, err = io.open(path, "rb")
@@ -2120,7 +2160,8 @@ function CatalogClient.loadBundledCatalog(preserve_kinds)
     end
 
     logger.info("Storefront: seeding cache from bundled catalog.json at", path)
-    return CatalogClient.updateCacheFromCatalog(parsed, true, preserve_kinds)
+    local ok_update, update_err = CatalogClient.updateCacheFromCatalog(parsed, true, preserve_kinds)
+    return ok_update, update_err, ok_update == true
 end
 
 function CatalogClient.fetchAndUpdateCache(url_to_fetch)

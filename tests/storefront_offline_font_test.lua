@@ -20,16 +20,25 @@ local unavailable_http = {
         return nil, "timeout", {}
     end,
 }
-local submitted = {}
-local wrap_calls = 0
-local wrap_error = false
-local subprocess_completed = true
-local subprocess_result = false
+local submitted = {}      -- background processes started
+local slots = {}          -- Conductor jobs requested
+local timers = {}         -- pending UIManager timers
+local terminated = {}
+local removed = {}
+local child_done = true
+local child_message = "FAIL"
+local hold_slots = false  -- true: Conductor queues jobs instead of running them
 local upsert_calls = 0
 local upserted = nil
 local font_records = {}
-local on_wrap = nil
 local throw_on_upsert = false
+local connected = true
+
+local real_remove = os.remove
+os.remove = function(path)
+    removed[#removed + 1] = path
+    return real_remove(path)
+end
 
 package.loaded["socket.http"] = unavailable_http
 package.loaded["ssl.https"] = unavailable_http
@@ -40,30 +49,28 @@ package.loaded["socketutil"] = {
     reset_timeout = function() end,
     file_sink = function() return function() return 1 end end,
 }
-package.loaded["ui/trapper"] = {
-    wrap = function(self, callback)
-        if type(self) == "function" then callback = self end
-        wrap_calls = wrap_calls + 1
-        if on_wrap then
-            local hook = on_wrap
-            on_wrap = nil
-            hook()
-        end
-        if callback then
-            local ok, err = xpcall(callback, debug.traceback)
-            if not ok then
-                wrap_error = true
-                return false, err
-            end
+package.loaded["ffi/util"] = {
+    runInSubProcess = function(task)
+        submitted[#submitted + 1] = task
+        return #submitted, #submitted
+    end,
+    isSubProcessDone = function() return child_done end,
+    terminateSubProcess = function(pid) terminated[#terminated + 1] = pid end,
+    readAllFromFD = function() return child_message end,
+    writeToFD = function() end,
+}
+package.loaded["ui/uimanager"] = {
+    scheduleIn = function(_, _, fn) timers[#timers + 1] = fn end,
+    unschedule = function(_, fn)
+        for i = #timers, 1, -1 do
+            if timers[i] == fn then table.remove(timers, i) end
         end
     end,
-    dismissableRunInSubprocess = function(self, task, invisible)
-        if type(self) == "function" then
-            invisible = task
-            task = self
-        end
-        submitted[#submitted + 1] = { task = task, invisible = invisible }
-        return subprocess_completed, subprocess_result
+}
+package.loaded["storefront_conductor"] = {
+    requestSlot = function(opts)
+        slots[#slots + 1] = opts
+        if not hold_slots then opts.run(function() opts.finished = true end) end
     end,
 }
 package.loaded["datastorage"] = {
@@ -94,7 +101,7 @@ package.loaded["storefront_logger"] = {
     err = function() end,
 }
 package.loaded["ui/network/manager"] = {
-    isConnected = function() return true end,
+    isConnected = function() return connected end,
     isWifiOn = function() return true end,
 }
 package.loaded["libs/libkoreader-lfs"] = {
@@ -133,134 +140,154 @@ local function newDueFont(name)
     }
 end
 
+local function runTimers()
+    local guard = 0
+    while #timers > 0 and guard < 500 do
+        guard = guard + 1
+        table.remove(timers, 1)()
+    end
+end
+
+-- Releases any queue a previous case left in flight, then clears the fakes
 local function reset()
-    submitted = {}
-    wrap_calls = 0
-    wrap_error = false
-    subprocess_completed = true
-    subprocess_result = false
+    if slots[#slots] and not slots[#slots].finished then slots[#slots].cancel("cancelled") end
+    submitted, slots, timers, terminated, removed = {}, {}, {}, {}, {}
+    child_done = true
+    child_message = "FAIL"
+    hold_slots = false
     upsert_calls = 0
     upserted = nil
     font_records = {}
-    on_wrap = nil
     throw_on_upsert = false
+    connected = true
 end
 
--- A due queue must hand network work to the subprocess runner, never run it inline.
+local function wasRemoved(suffix)
+    for _, path in ipairs(removed) do
+        if path:sub(-#suffix) == suffix then return true end
+    end
+    return false
+end
+
+-- A due font goes to a background process through an idle Conductor job.
 do
     reset()
     font_records = { ["offline-font"] = newDueFont("Offline Test Font") }
     Storefront:syncPendingFontDownloads()
 
-    check("Due pending fonts are submitted to the subprocess runner",
+    check("Due pending fonts are handed to a background process",
         #submitted == 1, string.format("submitted=%d", #submitted))
-    check("The queue is wrapped in one Trapper coroutine",
-        wrap_calls == 1, string.format("wrap_calls=%d", wrap_calls))
-    check("Submitted work uses an invisible trap",
-        submitted[1] ~= nil and submitted[1].invisible == false,
-        tostring(submitted[1] and submitted[1].invisible))
-    check("Pending font failure never issues HTTP on the UI thread",
-        ui_requests == 0, string.format("ui_requests=%d", ui_requests))
+    check("The download is a preemptible Conductor subprocess job",
+        slots[1] and slots[1].priority == "idle_bg" and slots[1].subprocess == true
+            and slots[1].dedupe_key == "storefront_font_sync"
+            and type(slots[1].cancel) == "function" and type(slots[1].on_rejected) == "function")
+    runTimers()
+    check("A failed download records exactly one retry attempt",
+        upsert_calls == 1 and upserted.pending_download == true
+            and upserted.failed_attempts == 1 and (upserted.last_attempt_ts or 0) > 0,
+        string.format("upserts=%d", upsert_calls))
+    check("A finished job releases its slot", slots[1].finished == true)
 end
 
--- A completed failed job must record exactly one retry attempt.
-do
-    reset()
-    font_records = { ["offline-font"] = newDueFont("Offline Test Font") }
-    Storefront:syncPendingFontDownloads()
-
-    check("Offline failure preserves retry state exactly once",
-        upserted ~= nil
-            and upserted.pending_download == true
-            and upserted.failed_attempts == 1
-            and upsert_calls == 1,
-        string.format("pending=%s attempts=%s upserts=%d",
-            tostring(upserted and upserted.pending_download),
-            tostring(upserted and upserted.failed_attempts),
-            upsert_calls))
-    check("Completed failed job records its attempt timestamp",
-        upserted ~= nil and (upserted.last_attempt_ts or 0) > 0,
-        tostring(upserted and upserted.last_attempt_ts))
-end
-
--- One job per due pending item, and none for items still in their retry window.
+-- One job per due font, run one at a time; fonts in their retry window are skipped.
 do
     reset()
     local recent = newDueFont("Recent Font")
     recent.last_attempt_ts = os.time()
     font_records = {
-        ["font-a"] = newDueFont("Font A"),
-        ["font-b"] = newDueFont("Font B"),
-        ["font-c"] = newDueFont("Font C"),
-        ["font-recent"] = recent,
+        a = newDueFont("Font A"), b = newDueFont("Font B"), c = newDueFont("Font C"),
+        recent = recent,
     }
     Storefront:syncPendingFontDownloads()
-
-    check("One subprocess job is submitted per due pending font",
-        #submitted == 3, string.format("submitted=%d", #submitted))
-    check("All queued jobs use invisible traps",
-        submitted[1] ~= nil and submitted[2] ~= nil and submitted[3] ~= nil
-            and submitted[1].invisible == false
-            and submitted[2].invisible == false
-            and submitted[3].invisible == false)
-    check("The queue uses a single Trapper coroutine wrapper",
-        wrap_calls == 1, string.format("wrap_calls=%d", wrap_calls))
+    check("Only one download runs at a time", #submitted == 1, string.format("submitted=%d", #submitted))
+    runTimers()
+    check("Every due font is downloaded in turn",
+        #submitted == 3 and upsert_calls == 3,
+        string.format("submitted=%d upserts=%d", #submitted, upsert_calls))
 end
 
--- A dismissed subprocess must not mutate state or start remaining jobs.
+-- Overlapping calls must not queue a second job.
 do
     reset()
-    subprocess_completed = false
+    hold_slots = true
+    font_records = { a = newDueFont("Queued Font") }
+    Storefront:syncPendingFontDownloads()
+    Storefront:syncPendingFontDownloads()
+    check("Overlapping syncs queue only one job", #slots == 1, string.format("slots=%d", #slots))
+end
+
+-- A cancel kills the child, removes the partial file and counts no attempt.
+do
+    reset()
+    child_done = false
     local record = newDueFont("Cancelled Font")
-    local second_record = newDueFont("Second Cancelled Font")
-    font_records = {
-        ["cancelled-font"] = record,
-        ["second-cancelled-font"] = second_record,
-    }
+    font_records = { a = record }
     Storefront:syncPendingFontDownloads()
-
-    check("Dismissed subprocess leaves retry and install state untouched",
-        upsert_calls == 0
-            and record.pending_download == true
-            and record.failed_attempts == 0
-            and record.last_attempt_ts == 0
-            and second_record.pending_download == true,
-        string.format("upserts=%d pending=%s attempts=%s last_attempt=%s", upsert_calls,
-            tostring(record.pending_download), tostring(record.failed_attempts),
-            tostring(record.last_attempt_ts)))
-    check("Dismissed subprocess stops the remaining queue",
-        #submitted == 1, string.format("submitted=%d", #submitted))
-end
--- A concurrent call must not start a second queue for the same pending font.
-do
-    reset()
-    font_records = { ["reentrant-font"] = newDueFont("Reentrant Font") }
-    on_wrap = function()
-        Storefront:syncPendingFontDownloads()
-    end
+    slots[1].cancel("low_memory")
+    slots[1].finished = true
+    check("Cancel terminates the download process", #terminated == 1)
+    check("Cancel removes the partial download", wasRemoved("Cancelled Font_download.tmp"))
+    check("Cancel stops polling", #timers == 0, string.format("timers=%d", #timers))
+    check("Cancel leaves the font pending with no attempt counted",
+        upsert_calls == 0 and record.failed_attempts == 0 and record.pending_download == true)
     Storefront:syncPendingFontDownloads()
-
-    check("Re-entrant sync does not duplicate subprocess jobs",
-        wrap_calls == 1 and #submitted == 1,
-        string.format("wrap_calls=%d submitted=%d", wrap_calls, #submitted))
+    check("A later sync can start after a cancel", #slots == 2, string.format("slots=%d", #slots))
 end
 
--- An exception must not prevent a later queue from running.
+-- A rejected job (low memory, suspend) never forks and does not block later syncs.
 do
     reset()
-    font_records = { ["error-font"] = newDueFont("Error Font") }
+    hold_slots = true
+    local record = newDueFont("Rejected Font")
+    font_records = { a = record }
+    Storefront:syncPendingFontDownloads()
+    slots[1].on_rejected("low_memory")
+    slots[1].finished = true
+    check("Rejected job leaves the font pending with no attempt counted",
+        #submitted == 0 and upsert_calls == 0 and record.failed_attempts == 0)
+    Storefront:syncPendingFontDownloads()
+    check("A later sync can start after a rejection", #slots == 2, string.format("slots=%d", #slots))
+end
+
+-- An exception must free the slot and not prevent a later queue.
+do
+    reset()
+    font_records = { a = newDueFont("Error Font") }
     throw_on_upsert = true
     Storefront:syncPendingFontDownloads()
-    local failed = wrap_error
+    runTimers()
+    check("An error releases the Conductor slot", slots[1].finished == true)
     throw_on_upsert = false
-    font_records = { ["error-font"] = newDueFont("Error Font") }
+    font_records = { a = newDueFont("Error Font") }
     Storefront:syncPendingFontDownloads()
-    check("Queue exception releases the in-flight guard",
-        failed and wrap_calls == 2 and #submitted == 2 and upsert_calls == 1,
-        string.format("error=%s wraps=%d submitted=%d upserts=%d",
-            tostring(failed), wrap_calls, #submitted, upsert_calls))
+    runTimers()
+    check("An error releases the in-flight guard",
+        #submitted == 2 and upsert_calls == 1,
+        string.format("submitted=%d upserts=%d", #submitted, upsert_calls))
 end
 
+-- A hung download is killed and counted as one failed attempt.
+do
+    reset()
+    child_done = false
+    font_records = { a = newDueFont("Hung Font") }
+    Storefront:syncPendingFontDownloads()
+    runTimers()
+    check("A hung download is terminated and counted once",
+        #terminated == 1 and upsert_calls == 1 and upserted.failed_attempts == 1,
+        string.format("terminated=%d upserts=%d", #terminated, upsert_calls))
+end
+
+-- Offline: nothing is started and no retry is used up.
+do
+    reset()
+    connected = false
+    local record = newDueFont("Offline Font")
+    font_records = { a = record }
+    Storefront:syncPendingFontDownloads()
+    check("Offline sync starts no job or process", #slots == 0 and #submitted == 0)
+    check("Offline sync uses up no attempt", upsert_calls == 0 and record.failed_attempts == 0)
+end
 
 check("No HTTP request executes on the UI thread during synchronization",
     ui_requests == 0, string.format("ui_requests=%d", ui_requests))

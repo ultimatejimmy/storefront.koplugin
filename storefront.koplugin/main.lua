@@ -10050,16 +10050,7 @@ function Storefront:maybeCheckCatalogBackground()
         return
     end
 
-    -- isOnline() performs a blocking DNS lookup. The worker can report an
-    -- unreachable network asynchronously without freezing KOReader's UI.
-    local is_connected = false
-    if type(NetworkMgr.isConnected) == "function" then
-        is_connected = NetworkMgr:isConnected() == true
-    elseif type(NetworkMgr.isWifiOn) == "function" then
-        is_connected = NetworkMgr:isWifiOn() == true
-    end
-
-    if not is_connected then
+    if not require("storefront_net_link")(NetworkMgr) then
         return
     end
 
@@ -11912,14 +11903,7 @@ function Storefront:init()
         if not (ok_net and NetworkMgr) then return end
 
         -- Silently check connectivity without prompting
-        -- Do not run isOnline() here: its DNS probe blocks the UI thread.
-        local is_connected = false
-        if type(NetworkMgr.isConnected) == "function" then
-            is_connected = NetworkMgr:isConnected() == true
-        elseif type(NetworkMgr.isWifiOn) == "function" then
-            is_connected = NetworkMgr:isWifiOn() == true
-        end
-        if not is_connected then
+        if not require("storefront_net_link")(NetworkMgr) then
             logger.info("Storefront init: skipping background catalog update — not connected")
             return
         end
@@ -11980,12 +11964,9 @@ function Storefront:init()
                     else
                         logger.warn("Storefront init: background catalog update failed: " .. tostring(status_or_err))
                         StorefrontLogger.warn("Storefront init: background catalog update failed: " .. tostring(status_or_err))
-                        if Cache.hasAnyMissing and Cache.hasAnyMissing() then
-                            logger.info("Storefront init: catalog cache incomplete after fetch error, filling missing categories from bundled catalog")
-                            CatalogClient.loadBundledCatalog()
-                            if Storefront.instance and Storefront.instance.browser_menu then
-                                Storefront.instance:reopenBrowser()
-                            end
+                        local _, _, seeded = CatalogClient.loadBundledCatalog()
+                        if seeded and Storefront.instance and Storefront.instance.browser_menu then
+                            Storefront.instance:reopenBrowser()
                         end
                         if Storefront.instance and not Storefront.instance._init_catalog_retried then
                             Storefront.instance._init_catalog_retried = true
@@ -12015,8 +11996,9 @@ function Storefront:init()
                                     else
                                         logger.warn("Storefront init: background catalog update retry failed: " .. tostring(retry_status_or_err))
                                         if StorefrontLogger then StorefrontLogger.warn("Storefront init: background catalog update retry failed: " .. tostring(retry_status_or_err)) end
-                                        if Cache.hasAnyMissing and Cache.hasAnyMissing() then
-                                            CatalogClient.loadBundledCatalog()
+                                        local _, _, retry_seeded = CatalogClient.loadBundledCatalog()
+                                        if retry_seeded and Storefront.instance and Storefront.instance.browser_menu then
+                                            Storefront.instance:reopenBrowser()
                                         end
                                     end
                                 end, true)

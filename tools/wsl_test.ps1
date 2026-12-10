@@ -236,7 +236,7 @@ function Run-Workflow {
         return $false
     }
     Write-Host "Running Offline Cache matrix tests..."
-    foreach ($CacheScenario in @("plugin-only", "patch-only", "complete", "empty", "worker-inspection", "direct-plugin-only")) {
+    foreach ($CacheScenario in @("plugin-only", "patch-only", "complete", "empty", "worker-inspection", "direct-plugin-only", "no-bundled-patches")) {
         $OfflineCacheTestCmd = "cd $AppDir && LUA_PATH='{0}/?.lua;./?.lua;./?/init.lua;frontend/?.lua;frontend/?/init.lua;libs/?.lua;common/?.lua;common/?/init.lua;;' CACHE_SCENARIO={1} ./luajit {0}/tests/storefront_offline_cache_test.lua" -f $WSLDest, $CacheScenario
         wsl bash -c `"$OfflineCacheTestCmd`"
         if ($LASTEXITCODE -ne 0) {

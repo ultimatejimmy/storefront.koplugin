@@ -410,6 +410,7 @@ local FALLBACKS = {
 
     -- Errors & Messages
     err_network_failed = "Network error: Unable to download catalog.",
+    err_subprocess_unavailable = "Background downloads are not available on this device.",
     err_install_failed = "Installation failed for '%s'.",
     err_uninstall_failed = "Uninstallation failed for '%s'.",
     msg_catalog_updated = "Catalog updated successfully.",

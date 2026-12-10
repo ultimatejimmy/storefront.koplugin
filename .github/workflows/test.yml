@@ -43,7 +43,7 @@ jobs:
           set -e
           lua tests/storefront_offline_responsiveness_test.lua
           lua tests/storefront_offline_font_test.lua
-          for scenario in plugin-only patch-only complete empty worker-inspection direct-plugin-only; do
+          for scenario in plugin-only patch-only complete empty worker-inspection direct-plugin-only no-bundled-patches; do
             CACHE_SCENARIO="$scenario" lua tests/storefront_offline_cache_test.lua
           done
           INIT_SCENARIO=wifi-off lua tests/storefront_offline_init_test.lua

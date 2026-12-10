@@ -2450,6 +2450,9 @@ msgstr "Installation failed for '%s'."
 msgid "err_network_failed"
 msgstr "Network error: Unable to download catalog."
 
+msgid "err_subprocess_unavailable"
+msgstr "Background downloads are not available on this device."
+
 msgid "err_uninstall_failed"
 msgstr "Uninstallation failed for '%s'."
 

@@ -209,16 +209,6 @@ function Cache.peekCount(kind)
     local data = readJsonFile(path)
     return data and type(data.repos) == "table" and #data.repos or 0
 end
-function Cache.hasAnyMissing()
-    for _, kind in ipairs({ "plugin", "patch", "font" }) do
-        if Cache.peekCount(kind) == 0 then
-            return true
-        end
-    end
-    return false
-end
-
-
 
 function Cache.purgeMem()
     _data = {

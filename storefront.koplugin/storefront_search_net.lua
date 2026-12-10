@@ -301,7 +301,7 @@ function SearchNet:init(Storefront)
             else
                 local message
                 if err_msg == "subprocess_unavailable" then
-                    message = _("err_network_failed")
+                    message = _("err_subprocess_unavailable")
                 else
                     message = tostring(err_msg or _("Unknown error"))
                 end
@@ -357,11 +357,7 @@ function SearchNet:init(Storefront)
                     finishRefresh(true, summary, nil)
                 else
                     logger.warn("Storefront static catalog update failed:", catalog_err)
-                    local ok_c, Cache = pcall(require, "storefront_cache")
-                    if ok_c and Cache and Cache.hasAnyMissing and Cache.hasAnyMissing() then
-                        logger.info("Storefront: catalog cache incomplete after fetch error, filling missing categories from bundled catalog")
-                        CatalogClient.loadBundledCatalog()
-                    end
+                    CatalogClient.loadBundledCatalog()
                     finishRefresh(false, nil, catalog_err)
                 end
             end)
