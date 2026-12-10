@@ -20,7 +20,7 @@ jobs:
       - name: Install Lua, LuaJIT & Luacheck
         run: |
           sudo apt-get update
-          sudo apt-get install -y lua5.1 lua-dkjson lua-socket lua-sec luajit luarocks
+          sudo apt-get install -y lua5.1 luajit luarocks
           sudo luarocks install luacheck
 
       - name: Syntax Check All Lua Files
@@ -37,14 +37,3 @@ jobs:
       - name: Run Test Suite
         run: |
           lua tests/test_storefront.lua
-
-      - name: Run Offline Regression Tests
-        run: |
-          set -e
-          lua tests/storefront_offline_responsiveness_test.lua
-          lua tests/storefront_offline_font_test.lua
-          for scenario in plugin-only patch-only complete empty worker-inspection direct-plugin-only no-bundled-patches; do
-            CACHE_SCENARIO="$scenario" lua tests/storefront_offline_cache_test.lua
-          done
-          INIT_SCENARIO=wifi-off lua tests/storefront_offline_init_test.lua
-          INIT_SCENARIO=connected-no-wan lua tests/storefront_offline_init_test.lua

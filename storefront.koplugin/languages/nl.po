@@ -3265,6 +3265,10 @@ msgstr "Installatie van '%s' mislukt."
 msgid "err_network_failed"
 msgstr "Netwerkfout: Catalogus kan niet worden gedownload."
 
+# en-hash: ae37493da069bf2b7744a2844bc94baf
+msgid "err_subprocess_unavailable"
+msgstr "Downloaden op de achtergrond is niet beschikbaar op dit apparaat."
+
 # en-hash: 75a119f679c1502c27ae4eb42fec6ab7
 msgid "err_uninstall_failed"
 msgstr "Verwijderen van '%s' mislukt."

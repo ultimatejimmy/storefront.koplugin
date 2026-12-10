@@ -3265,6 +3265,10 @@ msgstr "Error al instalar '%s'."
 msgid "err_network_failed"
 msgstr "Error de red: No se pudo descargar el catálogo."
 
+# en-hash: ae37493da069bf2b7744a2844bc94baf
+msgid "err_subprocess_unavailable"
+msgstr "Las descargas en segundo plano no están disponibles en este dispositivo."
+
 # en-hash: 75a119f679c1502c27ae4eb42fec6ab7
 msgid "err_uninstall_failed"
 msgstr "Error al desinstalar '%s'."
