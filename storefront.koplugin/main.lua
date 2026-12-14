@@ -10412,22 +10412,21 @@ function Storefront:maybeShowDirectApiNotice()
 
         local feedback_url = "https://github.com/ultimatejimmy/storefront.koplugin/discussions"
         UIManager:scheduleIn(0.5, function()
-            local notice
-            notice = ConfirmBox:new{
+            StorefrontUtils.showConfirmDialog{
+                title = "Storefront",
                 text = string.format(_("Direct GitHub API mode will be removed in a future version. The Storefront catalog now updates every hour.\n\nIf you rely on Direct API mode, please tell us why:\n%s"), feedback_url),
-                ok_text = _("Switch to catalog"),
-                cancel_text = _("Keep for now"),
-                -- So the notice is still there after closing the QR code.
-                keep_dialog_open = true,
+                divider = true,
+                text_alignment = "left",
+                ok_text = _("Switch to Catalog"),
+                cancel_text = _("Keep for Now"),
                 ok_callback = function()
-                    UIManager:close(notice)
                     GitHub.setCatalogMode("static")
                     require("storefront_net_catalog").fetchAndUpdateCacheAsync(nil, function()
                         self:refreshCurrentBrowserTab()
                     end, false)
                 end,
-                other_buttons = { { {
-                    text = _("Show QR code"),
+                extra_button = {
+                    text = _("Show QR Code"),
                     callback = function()
                         local screen = require("device").screen
                         local size = math.floor(math.min(screen:getWidth(), screen:getHeight()) * 0.8)
@@ -10437,9 +10436,8 @@ function Storefront:maybeShowDirectApiNotice()
                             height = size,
                         })
                     end,
-                } } },
+                },
             }
-            UIManager:show(notice)
         end)
     end)
 end
@@ -11584,15 +11582,27 @@ local function showPreviousSessionNotice(report)
         or _("Storefront noticed that KOReader closed unexpectedly last time. This can happen when a device runs out of memory.")
     local Conductor = require("storefront_conductor")
     if not Conductor.takeOffer() then
-        UIManager:show(InfoMessage:new{ text = text })
+        StorefrontUtils.showConfirmDialog{
+            title = "Storefront",
+            text = text,
+            divider = true,
+            text_alignment = "left",
+            single_button = true,
+            cancel_text = _("Close"),
+            modal = true,
+        }
         return
     end
-    UIManager:show(ConfirmBox:new{
+    StorefrontUtils.showConfirmDialog{
+        title = "Storefront",
         text = text .. "\n\n" .. _("Storefront has an experimental feature called Memory Conductor that can help prevent this. It makes plugins take turns when they do heavy work in the background.\n\nYou can change this later in Storefront's settings."),
-        ok_text = _("Turn on"),
-        cancel_text = _("Not now"),
+        divider = true,
+        text_alignment = "left",
+        ok_text = _("Turn On"),
+        cancel_text = _("Not Now"),
         ok_callback = function() Conductor.saveManageSetting(true) end,
-    })
+        modal = true,
+    }
 end
 Storefront._showPreviousSessionNotice = showPreviousSessionNotice
 

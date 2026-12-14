@@ -606,6 +606,14 @@ function storefront_utils.createButton(opts)
     return btn
 end
 
+--- Storefront's styled dialog (see rules/style_guide.md).
+---@param opts table
+---  title, text, ok_text, cancel_text, ok_callback, cancel_callback
+---  divider: draw a line under the title
+---  text_alignment: "center" (default) or "left", for several paragraphs
+---  single_button: only show the Cancel button, for plain notices
+---  extra_button: { text, callback } on its own row; leaves the dialog open
+---  modal: keep the dialog above windows opened later
 function storefront_utils.showConfirmDialog(opts)
     opts = opts or {}
     local storefront_theme = require("storefront_theme")
@@ -652,6 +660,14 @@ function storefront_utils.showConfirmDialog(opts)
     }
 
     local content_items = { title_label }
+    if opts.divider then
+        local LineWidget = require("ui/widget/linewidget")
+        table.insert(content_items, VerticalSpan:new{ width = sc(10) })
+        table.insert(content_items, LineWidget:new{
+            dimen = Geom:new{ w = inner_w, h = storefront_theme.border_line_h or sc(1) },
+            background = Blitbuffer.COLOR_BLACK,
+        })
+    end
 
     if opts.text and opts.text ~= "" then
         local body_widget = TextBoxWidget:new{
@@ -659,7 +675,7 @@ function storefront_utils.showConfirmDialog(opts)
             face = storefront_utils.getFace("cfont", ui_font_size),
             fgcolor = Blitbuffer.COLOR_BLACK,
             width = inner_w,
-            alignment = "center",
+            alignment = opts.text_alignment or "center",
         }
         table.insert(content_items, VerticalSpan:new{ width = sc(12) })
         table.insert(content_items, body_widget)
@@ -683,7 +699,7 @@ function storefront_utils.showConfirmDialog(opts)
         bold = true,
         bordersize = storefront_theme.border_btn or sc(1),
         radius = storefront_theme.radius_btn or sc(4),
-        width = btn_widths[1],
+        width = opts.single_button and inner_w or btn_widths[1],
         height = sc(38),
         background = Blitbuffer.COLOR_WHITE,
         text_font_color = Blitbuffer.COLOR_BLACK,
@@ -709,14 +725,39 @@ function storefront_utils.showConfirmDialog(opts)
         end,
     }
 
-    local buttons_hg = HorizontalGroup:new{
-        cancel_btn,
-        HorizontalSpan:new{ width = btn_gap },
-        ok_btn,
-    }
-
+    local layout = {}
     table.insert(content_items, VerticalSpan:new{ width = sc(16) })
-    table.insert(content_items, buttons_hg)
+
+    local extra_btn
+    if opts.extra_button then
+        extra_btn = storefront_utils.createButton{
+            text = opts.extra_button.text,
+            text_font_size = btn_font_size,
+            bold = true,
+            bordersize = storefront_theme.border_btn or sc(1),
+            radius = storefront_theme.radius_btn or sc(4),
+            width = inner_w,
+            height = sc(38),
+            background = Blitbuffer.COLOR_WHITE,
+            text_font_color = Blitbuffer.COLOR_BLACK,
+            callback = opts.extra_button.callback,
+        }
+        table.insert(content_items, extra_btn)
+        table.insert(content_items, VerticalSpan:new{ width = sc(8) })
+        table.insert(layout, { extra_btn })
+    end
+
+    if opts.single_button then
+        table.insert(content_items, cancel_btn)
+        table.insert(layout, { cancel_btn })
+    else
+        table.insert(content_items, HorizontalGroup:new{
+            cancel_btn,
+            HorizontalSpan:new{ width = btn_gap },
+            ok_btn,
+        })
+        table.insert(layout, { cancel_btn, ok_btn })
+    end
 
     local content_vg = VerticalGroup:new{
         align = "center",
@@ -744,14 +785,18 @@ function storefront_utils.showConfirmDialog(opts)
         align = "center",
         vertical_align = "center",
         dimen = Geom:new{ w = sw, h = sh },
-        layout = { { cancel_btn, ok_btn } },
-        selected = { x = 2, y = 1 },
-        key_events = key_events,
+        layout = layout,
+        selected = { x = opts.single_button and 1 or 2, y = #layout },
+        modal = opts.modal,
         card,
     }
+    -- Has to be set afterwards: FocusManager replaces key_events passed to new().
+    overlay.key_events = overlay.key_events or {}
+    overlay.key_events.Close = key_events.Close
 
     cancel_btn.show_parent = overlay
     ok_btn.show_parent = overlay
+    if extra_btn then extra_btn.show_parent = overlay end
 
     overlay.onClose = function()
         UIManager:close(overlay, "ui")

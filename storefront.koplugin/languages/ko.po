@@ -1497,8 +1497,8 @@ msgstr "페이지당 항목 수"
 msgid "Items per page: %d"
 msgstr "페이지당 항목 수: %d"
 
-# en-hash: c8c81675e90dfd09fe7debb682b369a7
-msgid "Keep for now"
+# en-hash: 8e27deeacddc1b836ceb68cd8c2a8532
+msgid "Keep for Now"
 msgstr "일단 유지"
 
 # en-hash: 6ae8e1a8a7c0ed909275ac9b2f85ab55
@@ -1957,13 +1957,13 @@ msgstr "스크린세이버 폴더에 배경화면이 없습니다.\n\nStorefront
 msgid "None selected"
 msgstr "선택 없음"
 
+# en-hash: 8dff1db0ccc7a61ba7e293a5b3124888
+msgid "Not Now"
+msgstr "나중에"
+
 # en-hash: 2b8d3061f885c676130053230eb8a5d1
 msgid "Not matched with a repository."
 msgstr "저장소와 매칭되지 않았습니다."
-
-# en-hash: 3049dacdbd8857b7f0d88d05364916bd
-msgid "Not now"
-msgstr "나중에"
 
 # en-hash: 9ba66a9f92056682b7d86a38b4bc18c0
 msgid "Not set"
@@ -2593,8 +2593,8 @@ msgstr "클라우드 공유"
 msgid "Share via Cloud Shortcode…"
 msgstr "클라우드 단축 코드로 공유…"
 
-# en-hash: f1ab56dad3c69f1cfd47f4826a2bcb90
-msgid "Show QR code"
+# en-hash: a6b81fd617c4f1b94f83049793cac3cd
+msgid "Show QR Code"
 msgstr "QR 코드 보기"
 
 # en-hash: e07a73b7f6a6887a98684040bfebc396
@@ -2785,8 +2785,8 @@ msgstr "투표 제출 중..."
 msgid "Successfully updated %d item(s)."
 msgstr "%d개 항목 업데이트 성공."
 
-# en-hash: f94a124be947faa0d6268b8a81be20b0
-msgid "Switch to catalog"
+# en-hash: 37689bfd2061f029e3f7600a10316e70
+msgid "Switch to Catalog"
 msgstr "카탈로그로 전환"
 
 # en-hash: 5b0930e019a80668fb3a71f966038113
@@ -2901,12 +2901,12 @@ msgstr "투명 오버레이 (배경에 페이지 내용 표시)"
 msgid "Trigger on every startup (testing)"
 msgstr "시작할 때마다 실행 (테스트)"
 
-# en-hash: 8e61d99ca246955cc31b67a365b2a216
-msgid "Turn off"
+# en-hash: f07c0dd201036cd5f7cf5ca90f4d9787
+msgid "Turn Off"
 msgstr "끄기"
 
-# en-hash: d154a5ff03bd9ccd568018f5e51d00cb
-msgid "Turn on"
+# en-hash: 446d6a99c5be36ebd6e36c49ccf74f73
+msgid "Turn On"
 msgstr "켜기"
 
 # en-hash: a1fa27779242b4902f7ae3bdd5c6d508

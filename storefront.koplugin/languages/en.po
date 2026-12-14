@@ -1124,8 +1124,8 @@ msgstr "Items per page"
 msgid "Items per page: %d"
 msgstr "Items per page: %d"
 
-msgid "Keep for now"
-msgstr "Keep for now"
+msgid "Keep for Now"
+msgstr "Keep for Now"
 
 msgid "Last Updated (Newest)"
 msgstr "Last Updated (Newest)"
@@ -1469,11 +1469,11 @@ msgstr "No wallpapers found in your screensavers folder.\n\nBrowse the Screensav
 msgid "None selected"
 msgstr "None selected"
 
+msgid "Not Now"
+msgstr "Not Now"
+
 msgid "Not matched with a repository."
 msgstr "Not matched with a repository."
-
-msgid "Not now"
-msgstr "Not now"
 
 msgid "Not set"
 msgstr "Not set"
@@ -1946,8 +1946,8 @@ msgstr "Share Cloud"
 msgid "Share via Cloud Shortcode…"
 msgstr "Share via Cloud Shortcode…"
 
-msgid "Show QR code"
-msgstr "Show QR code"
+msgid "Show QR Code"
+msgstr "Show QR Code"
 
 msgid "Show needs update"
 msgstr "Show needs update"
@@ -2090,8 +2090,8 @@ msgstr "Submitting vote..."
 msgid "Successfully updated %d item(s)."
 msgstr "Successfully updated %d item(s)."
 
-msgid "Switch to catalog"
-msgstr "Switch to catalog"
+msgid "Switch to Catalog"
+msgstr "Switch to Catalog"
 
 msgid "Switch to installed patches"
 msgstr "Switch to installed patches"
@@ -2177,11 +2177,11 @@ msgstr "Transparent overlay (page content visible behind)"
 msgid "Trigger on every startup (testing)"
 msgstr "Trigger on every startup (testing)"
 
-msgid "Turn off"
-msgstr "Turn off"
+msgid "Turn Off"
+msgstr "Turn Off"
 
-msgid "Turn on"
-msgstr "Turn on"
+msgid "Turn On"
+msgstr "Turn On"
 
 msgid "Type"
 msgstr "Type"

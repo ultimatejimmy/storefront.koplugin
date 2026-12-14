@@ -81,6 +81,18 @@ do
     check("Confirmation dialog uses FocusManager", overlay and overlay.type == "FocusManager")
     check("Confirmation dialog has 2D layout", overlay and type(overlay.layout) == "table" and #overlay.layout >= 1)
     check("Confirmation dialog has Close key event", overlay and overlay.key_events and overlay.key_events.Close ~= nil)
+    check("Confirmation dialog has Cancel and OK in one row", overlay and #overlay.layout == 1 and #overlay.layout[1] == 2)
+
+    StorefrontUtils.showConfirmDialog{ title = "Test", text = "Notice", single_button = true, divider = true, modal = true }
+    overlay = _G.ui_tracker.last_shown
+    check("Single-button dialog has one button", #overlay.layout == 1 and #overlay.layout[1] == 1)
+    check("Single-button dialog focuses it", overlay.selected.x == 1 and overlay.selected.y == 1)
+    check("Dialog can be modal", overlay.modal == true)
+
+    StorefrontUtils.showConfirmDialog{ title = "Test", text = "Extra", extra_button = { text = "More", callback = function() end } }
+    overlay = _G.ui_tracker.last_shown
+    check("Extra button is reachable on its own row", #overlay.layout == 2 and #overlay.layout[1] == 1)
+    check("OK keeps the initial focus", overlay.selected.x == 2 and overlay.selected.y == 2)
 end
 
 -- 3. About Dialog

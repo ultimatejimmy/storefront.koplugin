@@ -2787,10 +2787,10 @@ end
         local MainStorefront = require("main")
         local Conductor = require("storefront_conductor")
         local Settings = require("storefront_settings")
-        local UIManagerMock = package.loaded["ui/uimanager"]
-        local orig_show = UIManagerMock.show
+        local Utils = require("storefront_utils")
+        local orig_dialog = Utils.showConfirmDialog
         local shown = {}
-        UIManagerMock.show = function(_, widget) table.insert(shown, widget) end
+        Utils.showConfirmDialog = function(opts) table.insert(shown, opts) end
         local function reset()
             Settings:saveSetting("conductor_manage_other_plugins", nil)
             Settings:saveSetting("conductor_offer_count", nil)
@@ -2811,6 +2811,7 @@ end
         check("Offered a second time", type(crash().ok_callback), "function")
         check("Not offered a third time", crash().ok_callback, nil)
         check("The notice itself is still shown", #shown, 3)
+        check("With a single button", shown[3].single_button, true)
 
         reset()
         crash().ok_callback()
@@ -2825,7 +2826,7 @@ end
 
         reset()
         Settings:flush()
-        UIManagerMock.show = orig_show
+        Utils.showConfirmDialog = orig_dialog
     end
 
     -- Direct API deprecation notice: shown once, and only in direct mode
@@ -2841,6 +2842,9 @@ end
         UIManagerMock.show = function(_, widget) table.insert(shown, widget) end
         UIManagerMock.scheduleIn = function(_, _, fn) fn() end
         Settings:saveSetting("direct_api_notice_shown", nil)
+        local Utils = require("storefront_utils")
+        local orig_dialog = Utils.showConfirmDialog
+        Utils.showConfirmDialog = function(opts) table.insert(shown, opts) end
 
         GitHubMock.isDirectApiEnabled = function() return false end
         MainStorefront:maybeShowDirectApiNotice()
@@ -2852,13 +2856,14 @@ end
         MainStorefront:maybeShowDirectApiNotice()
         check("Direct API notice is not repeated", #shown, 1)
 
-        local qr_button = shown[1].other_buttons and shown[1].other_buttons[1][1]
+        local qr_button = shown[1].extra_button
         local orig_qr = package.loaded["ui/widget/qrmessage"]
         package.loaded["ui/widget/qrmessage"] = { new = function(_, o) return o end }
         if qr_button then qr_button.callback() end
         check("QR button shows the feedback link", shown[2] and shown[2].text,
             "https://github.com/ultimatejimmy/storefront.koplugin/discussions")
         package.loaded["ui/widget/qrmessage"] = orig_qr
+        Utils.showConfirmDialog = orig_dialog
 
         Settings:saveSetting("direct_api_notice_shown", nil)
         GitHubMock.isDirectApiEnabled = orig_is_direct

@@ -1497,8 +1497,8 @@ msgstr "Елементів на сторінку"
 msgid "Items per page: %d"
 msgstr "Елементів на сторінці: %d"
 
-# en-hash: c8c81675e90dfd09fe7debb682b369a7
-msgid "Keep for now"
+# en-hash: 8e27deeacddc1b836ceb68cd8c2a8532
+msgid "Keep for Now"
 msgstr "Поки залишити"
 
 # en-hash: 6ae8e1a8a7c0ed909275ac9b2f85ab55
@@ -1957,13 +1957,13 @@ msgstr "У папці заставок не знайдено шпалер.\n\nП
 msgid "None selected"
 msgstr "Нічого не вибрано"
 
+# en-hash: 8dff1db0ccc7a61ba7e293a5b3124888
+msgid "Not Now"
+msgstr "Не зараз"
+
 # en-hash: 2b8d3061f885c676130053230eb8a5d1
 msgid "Not matched with a repository."
 msgstr "Не зіставлено з репозиторієм."
-
-# en-hash: 3049dacdbd8857b7f0d88d05364916bd
-msgid "Not now"
-msgstr "Не зараз"
 
 # en-hash: 9ba66a9f92056682b7d86a38b4bc18c0
 msgid "Not set"
@@ -2593,8 +2593,8 @@ msgstr "Поділитися через хмару"
 msgid "Share via Cloud Shortcode…"
 msgstr "Поділитися через хмарний код…"
 
-# en-hash: f1ab56dad3c69f1cfd47f4826a2bcb90
-msgid "Show QR code"
+# en-hash: a6b81fd617c4f1b94f83049793cac3cd
+msgid "Show QR Code"
 msgstr "Показати QR-код"
 
 # en-hash: e07a73b7f6a6887a98684040bfebc396
@@ -2785,8 +2785,8 @@ msgstr "Nadscylannia holosu..."
 msgid "Successfully updated %d item(s)."
 msgstr "Успішно оновлено елементів: %d."
 
-# en-hash: f94a124be947faa0d6268b8a81be20b0
-msgid "Switch to catalog"
+# en-hash: 37689bfd2061f029e3f7600a10316e70
+msgid "Switch to Catalog"
 msgstr "Перейти в каталог"
 
 # en-hash: 5b0930e019a80668fb3a71f966038113
@@ -2901,12 +2901,12 @@ msgstr "Прозорий шар (сторінку видно позаду)"
 msgid "Trigger on every startup (testing)"
 msgstr "Запускати при кожному запуску (тестування)"
 
-# en-hash: 8e61d99ca246955cc31b67a365b2a216
-msgid "Turn off"
+# en-hash: f07c0dd201036cd5f7cf5ca90f4d9787
+msgid "Turn Off"
 msgstr "Вимкнути"
 
-# en-hash: d154a5ff03bd9ccd568018f5e51d00cb
-msgid "Turn on"
+# en-hash: 446d6a99c5be36ebd6e36c49ccf74f73
+msgid "Turn On"
 msgstr "Увімкнути"
 
 # en-hash: a1fa27779242b4902f7ae3bdd5c6d508
