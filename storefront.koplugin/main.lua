@@ -8168,17 +8168,9 @@ function Storefront:filterAndSortScreensavers(catalog, opts)
     local search_terms = extractSearchTerms(raw_search)
     local owner_term   = normalizedLower(raw_owner)
 
-    local both_sources_active = (active_sources.storefront ~= false and active_sources.readerbackdrop ~= false)
-    local is_category_empty = (not ss_cat or ss_cat == "" or ss_cat == "all") and (not ss_cats or ss_cats["all"] == true or not next(ss_cats))
-
-    if not col_item_order and ss_sort == "featured" and both_sources_active and is_category_empty and (not search_terms or #search_terms == 0) and owner_term == "" then
-        local copy = {}
-        for idx, entry in ipairs(catalog) do
-            entry._catalog_index = entry._catalog_index or idx
-            copy[idx] = entry
-        end
-        return copy
-    end
+    -- Always sort below, even with no filters. The published feed order is not
+    -- trusted: it was only sorted when ReaderBackdrop items were present, which
+    -- buried newly featured screensavers in the plugin (they were fine on the web).
 
     local filtered = {}
     for cat_idx, entry in ipairs(catalog) do
@@ -8426,20 +8418,19 @@ function Storefront:filterAndSortScreensavers(catalog, opts)
             sortDownloads(filtered)
         end
     else
-        -- "featured" (default sort mode)
+        -- "featured" (default sort mode): featured first, then the rest by downloads,
+        -- alternating Storefront and ReaderBackdrop
         local sf_featured = {}
         local sf_regular = {}
         local rb_items = {}
         for _, item in ipairs(filtered) do
-            if item.source == "ReaderBackdrop" then
+            local is_feat = (item.featured == true or item.featured == 1)
+            if is_feat then
+                table.insert(sf_featured, item)
+            elseif item.source == "ReaderBackdrop" then
                 table.insert(rb_items, item)
             else
-                local is_feat = (item.featured == true or item.featured == 1)
-                if is_feat then
-                    table.insert(sf_featured, item)
-                else
-                    table.insert(sf_regular, item)
-                end
+                table.insert(sf_regular, item)
             end
         end
 
@@ -8539,6 +8530,70 @@ function Storefront:warmupScreensaversCache()
         key = ss_cache_key,
         filtered = filtered,
     }
+end
+
+local MAX_FEATURED_COLLECTION_CARDS = 3
+local COLLECTION_THUMB_URL = "https://raw.githubusercontent.com/ultimatejimmy/storefront-screensavers/main/images/collections/thumbnails/"
+
+-- Featured collections shown as cards before the featured screensavers.
+-- Only in the plain Featured view: no search, owner or category filter, no open
+-- collection, and the Storefront source on (collections list Storefront images).
+function Storefront:getFeaturedCollectionEntries(opts)
+    opts = opts or {}
+    if opts.ss_sort ~= "featured" then return {} end
+    if opts.ss_col and opts.ss_col ~= "" then return {} end
+    if (opts.raw_search or "") ~= "" or (opts.raw_owner or "") ~= "" then return {} end
+    local ss_cat = (opts.ss_cat or ""):lower()
+    if ss_cat ~= "" and ss_cat ~= "all" then return {} end
+    local ss_cats = opts.ss_cats
+    if type(ss_cats) == "table" and next(ss_cats) and not ss_cats["all"] then return {} end
+    if opts.active_sources and opts.active_sources.storefront == false then return {} end
+
+    local ok_ss, StorefrontScreensavers = pcall(require, "storefront_screensavers_ui")
+    if not ok_ss or not StorefrontScreensavers or not StorefrontScreensavers.getCachedCollections then return {} end
+    local collections = StorefrontScreensavers.getCachedCollections() or {}
+
+    local picked = {}
+    for idx, c in ipairs(collections) do
+        local is_feat = (c.featured == true or c.featured == 1)
+        if c.id and is_feat and type(c.items) == "table" and #c.items > 0 then
+            table.insert(picked, { col = c, idx = idx, prio = tonumber(c.featuredPriority) or 0 })
+        end
+    end
+    table.sort(picked, function(a, b)
+        if a.prio ~= b.prio then return a.prio > b.prio end
+        return a.idx < b.idx
+    end)
+
+    self._featured_col_entries = self._featured_col_entries or {}
+    local result = {}
+    for i = 1, math.min(#picked, MAX_FEATURED_COLLECTION_CARDS) do
+        local c = picked[i].col
+        -- Same id shape as StorefrontScreensavers.getCollectionCoverPath, so the
+        -- regular thumbnail cache and loader handle the cover.
+        local hash = c.cover_hash or c.coverHash or "v1"
+        local id = "col_" .. tostring(c.id) .. "_" .. tostring(hash)
+        local entry = self._featured_col_entries[id]
+        if not entry then
+            entry = {
+                id = id,
+                is_collection = true,
+                collection_id = c.id,
+                source = "Storefront",
+                featured = true,
+                category = "Collection",
+                ext = "jpg",
+                thumbnailUrl = COLLECTION_THUMB_URL .. tostring(c.id) .. ".jpg",
+                _normalized = true,
+            }
+            self._featured_col_entries[id] = entry
+        end
+        entry.collection = c
+        entry.title = c.title or tostring(c.id)
+        entry.count = #c.items
+        table.insert(result, entry)
+    end
+    return result
 end
 
 function Storefront:buildScreensaverEntries(available_list_height, available_list_width)
@@ -8647,10 +8702,21 @@ function Storefront:buildScreensaverEntries(available_list_height, available_lis
         }
     end
 
-    local total_pages  = math.max(1, math.ceil(#filtered / page_size))
+    local display_list = filtered
+    local col_entries = self:getFeaturedCollectionEntries({
+        ss_sort = ss_sort, ss_col = ss_col, ss_cat = ss_cat, ss_cats = ss_cats,
+        raw_search = raw_search, raw_owner = raw_owner, active_sources = active_sources,
+    })
+    if #col_entries > 0 then
+        display_list = {}
+        for _, ce in ipairs(col_entries) do table.insert(display_list, ce) end
+        for _, e in ipairs(filtered) do table.insert(display_list, e) end
+    end
+
+    local total_pages  = math.max(1, math.ceil(#display_list / page_size))
     local current_page = math.min(self.browser_state.page or 1, total_pages)
     local start_idx    = (current_page - 1) * page_size + 1
-    local end_idx      = math.min(#filtered, start_idx + page_size - 1)
+    local end_idx      = math.min(#display_list, start_idx + page_size - 1)
 
     -- ---- Build each card --------------------------------------------------
     local VerticalGroup   = require("ui/widget/verticalgroup")
@@ -8693,6 +8759,9 @@ function Storefront:buildScreensaverEntries(available_list_height, available_lis
             local p = cache_dir .. "/" .. tostring(entry.id) .. ext
             if ok_lfs and lfs and lfs.attributes and lfs.attributes(p, "mode") == "file" then
                 thumb_file = p
+            end
+            if not thumb_file and entry.is_collection and StorefrontScreensavers.getLocalCollectionCover then
+                thumb_file = StorefrontScreensavers.getLocalCollectionCover(entry.collection)
             end
         end)
 
@@ -8842,6 +8911,16 @@ function Storefront:buildScreensaverEntries(available_list_height, available_lis
         table.insert(meta_items, TextWidget:new{ text = dl_str, face = meta_face, fgcolor = Blitbuffer.Color8(90) })
 
         local meta_w = HorizontalGroup:new(meta_items)
+        if entry.is_collection then
+            meta_w = HorizontalGroup:new{
+                TextWidget:new{
+                    text      = _("Collection") .. " · " .. tostring(entry.count or 0),
+                    face      = meta_face,
+                    fgcolor   = Blitbuffer.Color8(110),
+                    max_width = inner_w,
+                },
+            }
+        end
 
         local card_inner = VerticalGroup:new{
             align = "left",
@@ -8902,6 +8981,18 @@ function Storefront:buildScreensaverEntries(available_list_height, available_lis
             },
         }
         function card_ic:onSfssCardTap()
+            if captured_entry.is_collection then
+                -- Same as choosing it in the Collections dialog; the toolbar's
+                -- collection button (x) goes back to Featured.
+                self_ref.browser_state.screensaver_collection = captured_entry.collection_id
+                self_ref.browser_state.page = 1
+                if self_ref.browser_menu and self_ref.browser_menu.updateTabContent then
+                    self_ref:updateBrowserTabInPlace("Screensavers", 1, nil, true)
+                else
+                    self_ref:reopenBrowser()
+                end
+                return true
+            end
             local ok_det, StorefrontScreensaverDetail = pcall(require, "storefront_screensaver_detail")
             if ok_det and StorefrontScreensaverDetail then
                 local detail = StorefrontScreensaverDetail:new{
@@ -8919,7 +9010,7 @@ function Storefront:buildScreensaverEntries(available_list_height, available_lis
     -- ---- Assemble rows ----------------------------------------------------
     local page_entries = {}
     for i = start_idx, end_idx do
-        if filtered[i] then table.insert(page_entries, filtered[i]) end
+        if display_list[i] then table.insert(page_entries, display_list[i]) end
     end
 
     local rows_group = VerticalGroup:new{ align = "left" }
