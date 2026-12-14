@@ -64,14 +64,14 @@ local ran, run_err = pcall(function()
     check("accepts the same catalog again", Trust.verify(sha, doc(), fixture.generated_at) == "verified")
     check("no signature file is 'missing'", Trust.verify(sha, nil, 0) == "missing")
     check("unparseable signature file is invalid", Trust.verify(sha, "garbage", 0) == "invalid")
-    check("a different catalog is invalid", Trust.verify(string.rep("0", 64), doc(), 0) == "invalid")
+    check("a different catalog is a mismatch", Trust.verify(string.rep("0", 64), doc(), 0) == "mismatch")
     check("editing the hash to match doesn't help",
         Trust.verify(string.rep("0", 64), doc({ catalog_sha256 = string.rep("0", 64) }), 0) == "invalid")
     check("a changed timestamp is invalid", Trust.verify(sha, doc({ generated_at = fixture.generated_at + 1 }), 0) == "invalid")
     check("an unknown key is invalid", Trust.verify(sha, doc({ key_id = "other" }), 0) == "invalid")
     check("another algorithm is invalid", Trust.verify(sha, doc({ alg = "none" }), 0) == "invalid")
     status, info = Trust.verify(sha, doc(), fixture.generated_at + 3600)
-    check("an older catalog than last seen is rejected", status == "invalid" and info:find("older") ~= nil)
+    check("an older catalog than last seen is rejected", status == "mismatch" and info:find("older") ~= nil)
 
     check("signature URL sits next to the catalog",
         Trust.sigUrlFor("https://x.github.io/r/catalog.json") == "https://x.github.io/r/catalog.sig.json")
@@ -139,6 +139,45 @@ local fetched, fetch_err = pcall(function()
     check("and the previous status is kept", msg:find("catalog_sig_status", 1, true) == nil)
 
     local Settings = require("storefront_settings")
+
+    -- A new catalog served with the previous signature must not raise a false alarm.
+    local Trust = require("storefront_catalog_trust")
+    local orig_verify, orig_time = Trust.verify, os.time
+    local now, result_status = 1800000000, "mismatch"
+    Trust.verify = function() return result_status, "test" end
+    os.time = function(t) return t and orig_time(t) or now end
+    sig_code = 200
+    local function fetchInParent()
+        CatalogClient._etag_sink, CatalogClient._count_sink = nil, nil
+        CatalogClient.fetchCatalogToFile(nil, tmp)
+        return Settings:readSetting("catalog_sig_status")
+    end
+    local checked, check_err = pcall(function()
+        Settings:saveSetting("catalog_sig_mismatch_count", nil)
+        Settings:saveSetting("catalog_sig_status", "verified")
+        check("one mismatch keeps the previous status", fetchInParent() == "verified")
+        fetchInParent()
+        fetchInParent()
+        check("repeated refreshes within minutes don't raise it either", fetchInParent() == "verified")
+        now = now + 31 * 60
+        check("a mismatch that lasts is shown as invalid", fetchInParent() == "invalid")
+
+        result_status = "verified"
+        Trust.verify = function() return "verified", 1 end
+        check("a good check clears it", fetchInParent() == "verified"
+            and Settings:readSetting("catalog_sig_mismatch_count") == 0)
+        Trust.verify = function() return "mismatch", "test" end
+        now = now + 24 * 3600
+        check("a later mismatch starts counting again", fetchInParent() == "verified")
+        Trust.verify = function() return "invalid", "test" end
+        check("a bad signature is shown straight away", fetchInParent() == "invalid")
+    end)
+    Trust.verify, os.time = orig_verify, orig_time
+    for _, key in ipairs({ "status", "mismatch_count", "mismatch_since", "last_generated_at", "check_ms" }) do
+        Settings:saveSetting("catalog_sig_" .. key, nil)
+    end
+    check("mismatch tests ran" .. (checked and "" or (": " .. tostring(check_err))), checked)
+
     CatalogClient.hasDedicatedFontsCatalog = function() return true end
     CatalogClient.getStoredFontsCatalogEtag = function() return "abc" end
     CatalogClient._etag_sink, CatalogClient._count_sink = {}, {}

@@ -42,7 +42,10 @@ end
 --- @param sig_json string|nil contents of catalog.sig.json
 --- @param last_generated_at number|nil timestamp of the newest catalog accepted so far
 --- @param keys table|nil accepted public keys (defaults to the main catalog's)
---- @return string status "verified", "missing" or "invalid"
+--- @return string status "verified", "missing", "invalid" or "mismatch". A mismatch
+---   means the catalog and signature don't belong together. That is also what a
+---   cache serving one new and one old file looks like, so it needs a second look
+---   before calling the catalog invalid.
 --- @return number|string info the catalog's timestamp, or why it was rejected
 function Trust.verify(catalog_sha256, sig_json, last_generated_at, keys)
     if type(sig_json) ~= "string" or sig_json == "" then
@@ -61,7 +64,7 @@ function Trust.verify(catalog_sha256, sig_json, last_generated_at, keys)
         return "invalid", "unknown key " .. doc.key_id
     end
     if doc.catalog_sha256 ~= catalog_sha256 then
-        return "invalid", "signature is for a different catalog"
+        return "mismatch", "signature is for a different catalog"
     end
 
     local SLH = require("storefront_slhdsa")
@@ -75,7 +78,7 @@ function Trust.verify(catalog_sha256, sig_json, last_generated_at, keys)
     -- clock, which on many e-readers resets to 1970.
     if doc.generated_at < (tonumber(last_generated_at) or 0) then
         logger.warn("Storefront: catalog is older than one already accepted")
-        return "invalid", "older than the last accepted catalog"
+        return "mismatch", "older than the last accepted catalog"
     end
     return "verified", doc.generated_at
 end

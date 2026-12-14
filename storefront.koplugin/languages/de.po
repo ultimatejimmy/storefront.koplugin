@@ -677,10 +677,6 @@ msgstr "Verbinde…"
 msgid "Continue"
 msgstr "Weiter"
 
-# en-hash: 4e75a560aa3287c9c328b480f1cfe4fe
-msgid "Coordinate other plugins"
-msgstr "Andere Plugins koordinieren"
-
 # en-hash: be355b8923591f9c64120839ed0fa3f2
 msgid "Copied to '%s'."
 msgstr "Nach '%s' kopiert."
@@ -1313,10 +1309,6 @@ msgstr "Zur Seite gehen"
 msgid "HTTP error"
 msgstr "HTTP-Fehler"
 
-# en-hash: 53224ada83ff8be64e8e7da0a9600b0d
-msgid "Heavy background work from other plugins will wait while memory is low or another job is running."
-msgstr "Aufwendige Hintergrundarbeit anderer Plugins wartet, solange der Speicher knapp ist oder eine andere Aufgabe läuft."
-
 # en-hash: 769cb50c95fd3a43c659aa73aba99e5b
 msgid "Hourly"
 msgstr "Stündlich"
@@ -1657,6 +1649,14 @@ msgstr "Passende Patches: %s (Repos: %s / %s)"
 msgid "Matching plugin: %s — tap to cancel"
 msgstr "Plugin verknüpfen: %s — zum Abbrechen tippen"
 
+# en-hash: 5cdee6d184ca85bc5bb0de9e9c1ffbee
+msgid "Memory Conductor (experimental)"
+msgstr "Memory Conductor (experimentell)"
+
+# en-hash: cf86983ba84187a1702136c7bc4f9770
+msgid "Memory Conductor helps stop KOReader from running out of memory and closing unexpectedly.\n\nWhen memory is low or another background job is running, heavy background work from other plugins waits its turn, for up to 30 seconds.\n\nThis is experimental. If another plugin starts acting up, turn it off."
+msgstr "Memory Conductor hilft zu verhindern, dass KOReader der Speicher ausgeht und es sich unerwartet schließt.\n\nBei wenig Speicher oder wenn bereits ein Hintergrundjob läuft, wartet aufwendige Hintergrundarbeit anderer Plugins bis zu 30 Sekunden.\n\nDies ist experimentell. Falls sich ein anderes Plugin seltsam verhält, schalte es aus."
+
 # en-hash: 1b00479b9973909bf7d7e52b0a542a08
 msgid "Minimum stars"
 msgstr "Mindestanzahl Sterne"
@@ -1969,6 +1969,10 @@ msgstr "Keine ausgewählt"
 msgid "Not matched with a repository."
 msgstr "Nicht mit einem Repository verknüpft."
 
+# en-hash: 3049dacdbd8857b7f0d88d05364916bd
+msgid "Not now"
+msgstr "Nicht jetzt"
+
 # en-hash: 9ba66a9f92056682b7d86a38b4bc18c0
 msgid "Not set"
 msgstr "Nicht gesetzt"
@@ -2005,6 +2009,10 @@ msgstr "Aus"
 msgid "Offline Regular"
 msgstr "Offline-Normal"
 
+# en-hash: 521c36a31c2762741cf0f8890cbe05e3
+msgid "On"
+msgstr "An"
+
 # en-hash: c3bf447eabe632720a3aa1a7ce401274
 msgid "Open"
 msgstr "Öffnen"
@@ -2028,10 +2036,6 @@ msgstr "Optionen ▾"
 # en-hash: 3edf8ca26a1ec14dd6e91dd277ae1de6
 msgid "Origin"
 msgstr "Herkunft"
-
-# en-hash: 36d07eb4d3053fc632d0c064055d2f9d
-msgid "Other plugins will run without coordination. Storefront's own memory protection stays on."
-msgstr "Andere Plugins laufen ohne Koordination. Der Speicherschutz von Storefront selbst bleibt aktiv."
 
 # en-hash: b6f4a2ec6356bbd56d49f2096bf9d3d3
 msgid "Owner"
@@ -2817,6 +2821,10 @@ msgstr "Testen & Vorschau"
 msgid "Text editor plugin is not available."
 msgstr "Texteditor-Plugin ist nicht verfügbar."
 
+# en-hash: 4db71beea9d6b187b1899ec69eff9c7f
+msgid "The device may have run out of memory. Memory Conductor (experimental) can help prevent this by making heavy background work from other plugins take turns."
+msgstr "Möglicherweise war der Speicher des Geräts voll. Memory Conductor (experimentell) kann helfen, indem aufwendige Hintergrundarbeit anderer Plugins nacheinander läuft."
+
 # en-hash: e4d909c290d0fb1ca068ffaddf22cbd0
 msgid "The quick brown fox jumps over the lazy dog."
 msgstr "Franz jagt im komplett verwahrlosten Taxi quer durch Bayern."
@@ -2896,6 +2904,14 @@ msgstr "Transparentes Overlay (Seiteninhalt dahinter sichtbar)"
 # en-hash: 87c4c4558e9a94b6d2e94fe7a408b616
 msgid "Trigger on every startup (testing)"
 msgstr "Bei jedem Start auslösen (Testen)"
+
+# en-hash: 8e61d99ca246955cc31b67a365b2a216
+msgid "Turn off"
+msgstr "Ausschalten"
+
+# en-hash: d154a5ff03bd9ccd568018f5e51d00cb
+msgid "Turn on"
+msgstr "Einschalten"
 
 # en-hash: a1fa27779242b4902f7ae3bdd5c6d508
 msgid "Type"

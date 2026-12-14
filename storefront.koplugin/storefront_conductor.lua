@@ -238,7 +238,7 @@ end
 --- Turns management of other plugins on or off: intercepting and holding their heavy
 --- timers, and the full garbage collection before their child processes. The
 --- requestSlot queue, child-process tracking, cache reclaim and the session report
---- keep working either way. Storefront's "Coordinate other plugins" setting drives this.
+--- keep working either way. Storefront's "Memory Conductor" setting drives this.
 ---@param enabled boolean
 function Conductor.setManageOtherPlugins(enabled)
     _timer_interception = (enabled ~= false)
@@ -247,6 +247,40 @@ end
 ---@return boolean
 function Conductor.isManagingOtherPlugins()
     return _timer_interception
+end
+
+local MANAGE_SETTING_KEY = "conductor_manage_other_plugins"
+local OFFER_COUNT_KEY = "conductor_offer_count"
+local MAX_OFFERS = 2
+
+--- The user's "Memory Conductor" setting. Off unless turned on (experimental).
+---@return boolean
+function Conductor.getManageSetting()
+    local ok, Settings = pcall(require, "storefront_settings")
+    return ok and Settings and Settings:readSetting(MANAGE_SETTING_KEY) == true or false
+end
+
+--- Saves the setting and applies it right away.
+---@param enabled boolean
+function Conductor.saveManageSetting(enabled)
+    local Settings = require("storefront_settings")
+    Settings:saveSetting(MANAGE_SETTING_KEY, enabled == true)
+    Settings:flush()
+    Conductor.setManageOtherPlugins(enabled == true)
+end
+
+--- Whether to offer the Memory Conductor after an unexpected close. At most twice,
+--- and never to someone who has already turned it on or off. Counts as an offer.
+---@return boolean
+function Conductor.takeOffer()
+    local ok, Settings = pcall(require, "storefront_settings")
+    if not ok or not Settings then return false end
+    if Settings:readSetting(MANAGE_SETTING_KEY) ~= nil then return false end
+    local count = tonumber(Settings:readSetting(OFFER_COUNT_KEY)) or 0
+    if count >= MAX_OFFERS then return false end
+    Settings:saveSetting(OFFER_COUNT_KEY, count + 1)
+    Settings:flush()
+    return true
 end
 
 -- Names from 26.12.8-beta, kept for compatibility

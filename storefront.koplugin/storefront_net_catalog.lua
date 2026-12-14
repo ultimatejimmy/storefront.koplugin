@@ -373,6 +373,26 @@ local function saveNumber(key, value)
     StorefrontSettings:flush()
 end
 
+-- A mismatch is shown as invalid only after this many checks in a row, spread
+-- over at least this long. GitHub Pages caches files for 10 minutes, so right
+-- after a rebuild it can serve a new catalog with the previous signature.
+local MISMATCH_CHECKS = 3
+local MISMATCH_SECONDS = 30 * 60
+
+--- Records a mismatch. Returns true once it has lasted too long to be caching.
+local function mismatchPersists(prefix)
+    local now = os.time()
+    local count = (tonumber(StorefrontSettings:readSetting(prefix .. "mismatch_count")) or 0) + 1
+    local since = tonumber(StorefrontSettings:readSetting(prefix .. "mismatch_since")) or 0
+    -- Start over on the first mismatch, or if the device clock went backwards.
+    if count == 1 or since > now then
+        count, since = 1, now
+        saveNumber(prefix .. "mismatch_since", since)
+    end
+    saveNumber(prefix .. "mismatch_count", count)
+    return count >= MISMATCH_CHECKS and now - since >= MISMATCH_SECONDS
+end
+
 --- Checks a catalog's signature and records the result for Settings.
 --- Informational for now: nothing is blocked, and no error here affects the fetch.
 --- @param kind string "catalog" or "fonts"
@@ -403,7 +423,15 @@ local function checkCatalogSignature(catalog_url, catalog_sha256, kind)
             kind == "fonts" and Trust.FONT_KEYS or Trust.KEYS)
         local ms = math.floor((os.clock() - started) * 1000)
 
-        saveEtag(prefix .. "status", status)
+        if status == "mismatch" then
+            -- Keep showing the previous result until it's clear this isn't caching.
+            if mismatchPersists(prefix) then
+                saveEtag(prefix .. "status", "invalid")
+            end
+        else
+            saveEtag(prefix .. "status", status)
+            saveNumber(prefix .. "mismatch_count", 0)
+        end
         saveNumber(prefix .. "check_ms", ms)
         if status == "verified" then
             saveNumber(prefix .. "last_generated_at", info)
@@ -424,6 +452,7 @@ end
 local function signatureNeedsRecheck(kind)
     local status = StorefrontSettings:readSetting(kind .. "_sig_status")
     return status == "invalid" or status == "error"
+        or (tonumber(StorefrontSettings:readSetting(kind .. "_sig_mismatch_count")) or 0) > 0
 end
 
 function CatalogClient.fetchCatalog(url_to_fetch)

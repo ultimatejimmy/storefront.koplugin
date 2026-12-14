@@ -677,10 +677,6 @@ msgstr "Kapcsolódás…"
 msgid "Continue"
 msgstr "Folytatás"
 
-# en-hash: 4e75a560aa3287c9c328b480f1cfe4fe
-msgid "Coordinate other plugins"
-msgstr "Más bővítmények összehangolása"
-
 # en-hash: be355b8923591f9c64120839ed0fa3f2
 msgid "Copied to '%s'."
 msgstr "Másolva ide: '%s'."
@@ -1313,10 +1309,6 @@ msgstr "Ugrás az oldalra"
 msgid "HTTP error"
 msgstr "HTTP-hiba"
 
-# en-hash: 53224ada83ff8be64e8e7da0a9600b0d
-msgid "Heavy background work from other plugins will wait while memory is low or another job is running."
-msgstr "Más bővítmények nehéz háttérfeladatai várnak, amíg kevés a memória vagy egy másik feladat fut."
-
 # en-hash: 769cb50c95fd3a43c659aa73aba99e5b
 msgid "Hourly"
 msgstr "Óránként"
@@ -1657,6 +1649,14 @@ msgstr "Egyező javítások: %s (repók: %s / %s)"
 msgid "Matching plugin: %s — tap to cancel"
 msgstr "Párosítandó bővítmény: %s — érintse meg a megszakításhoz"
 
+# en-hash: 5cdee6d184ca85bc5bb0de9e9c1ffbee
+msgid "Memory Conductor (experimental)"
+msgstr "Memory Conductor (kísérleti)"
+
+# en-hash: cf86983ba84187a1702136c7bc4f9770
+msgid "Memory Conductor helps stop KOReader from running out of memory and closing unexpectedly.\n\nWhen memory is low or another background job is running, heavy background work from other plugins waits its turn, for up to 30 seconds.\n\nThis is experimental. If another plugin starts acting up, turn it off."
+msgstr "A Memory Conductor segít megakadályozni, hogy a KOReader kifogyjon a memóriából és váratlanul bezáródjon.\n\nHa kevés a memória, vagy már fut egy háttérfeladat, a többi bővítmény nehéz háttérmunkája legfeljebb 30 másodpercig vár a sorára.\n\nEz kísérleti funkció. Ha egy másik bővítmény furcsán viselkedik, kapcsold ki."
+
 # en-hash: 1b00479b9973909bf7d7e52b0a542a08
 msgid "Minimum stars"
 msgstr "Minimális csillagszám"
@@ -1969,6 +1969,10 @@ msgstr "Nincs kiválasztva"
 msgid "Not matched with a repository."
 msgstr "Nincs repóhoz párosítva."
 
+# en-hash: 3049dacdbd8857b7f0d88d05364916bd
+msgid "Not now"
+msgstr "Most nem"
+
 # en-hash: 9ba66a9f92056682b7d86a38b4bc18c0
 msgid "Not set"
 msgstr "Nincs megadva"
@@ -2005,6 +2009,10 @@ msgstr "Ki"
 msgid "Offline Regular"
 msgstr "Offline normál"
 
+# en-hash: 521c36a31c2762741cf0f8890cbe05e3
+msgid "On"
+msgstr "Be"
+
 # en-hash: c3bf447eabe632720a3aa1a7ce401274
 msgid "Open"
 msgstr "Megnyitás"
@@ -2028,10 +2036,6 @@ msgstr "Opciók ▾"
 # en-hash: 3edf8ca26a1ec14dd6e91dd277ae1de6
 msgid "Origin"
 msgstr "Eredet"
-
-# en-hash: 36d07eb4d3053fc632d0c064055d2f9d
-msgid "Other plugins will run without coordination. Storefront's own memory protection stays on."
-msgstr "A többi bővítmény összehangolás nélkül fut. A Storefront saját memóriavédelme bekapcsolva marad."
 
 # en-hash: b6f4a2ec6356bbd56d49f2096bf9d3d3
 msgid "Owner"
@@ -2817,6 +2821,10 @@ msgstr "Tesztelés és előnézet"
 msgid "Text editor plugin is not available."
 msgstr "A szövegszerkesztő bővítmény nem érhető el."
 
+# en-hash: 4db71beea9d6b187b1899ec69eff9c7f
+msgid "The device may have run out of memory. Memory Conductor (experimental) can help prevent this by making heavy background work from other plugins take turns."
+msgstr "Lehet, hogy elfogyott az eszköz memóriája. A Memory Conductor (kísérleti) segíthet ezt megelőzni azzal, hogy a többi bővítmény nehéz háttérfeladatai egymás után futnak."
+
 # en-hash: e4d909c290d0fb1ca068ffaddf22cbd0
 msgid "The quick brown fox jumps over the lazy dog."
 msgstr "Jókedvű víg tengerész ivott édes bort."
@@ -2896,6 +2904,14 @@ msgstr "Átlátszó réteg (az oldal tartalma látható a háttérben)"
 # en-hash: 87c4c4558e9a94b6d2e94fe7a408b616
 msgid "Trigger on every startup (testing)"
 msgstr "Aktiválás minden indításkor (teszt)"
+
+# en-hash: 8e61d99ca246955cc31b67a365b2a216
+msgid "Turn off"
+msgstr "Kikapcsolás"
+
+# en-hash: d154a5ff03bd9ccd568018f5e51d00cb
+msgid "Turn on"
+msgstr "Bekapcsolás"
 
 # en-hash: a1fa27779242b4902f7ae3bdd5c6d508
 msgid "Type"

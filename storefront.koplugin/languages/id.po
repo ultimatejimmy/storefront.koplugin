@@ -677,10 +677,6 @@ msgstr "Menghubungkan…"
 msgid "Continue"
 msgstr "Lanjutkan"
 
-# en-hash: 4e75a560aa3287c9c328b480f1cfe4fe
-msgid "Coordinate other plugins"
-msgstr "Koordinasikan plugin lain"
-
 # en-hash: be355b8923591f9c64120839ed0fa3f2
 msgid "Copied to '%s'."
 msgstr "Disalin ke '%s'."
@@ -1313,10 +1309,6 @@ msgstr "Buka halaman"
 msgid "HTTP error"
 msgstr "Kesalahan HTTP"
 
-# en-hash: 53224ada83ff8be64e8e7da0a9600b0d
-msgid "Heavy background work from other plugins will wait while memory is low or another job is running."
-msgstr "Pekerjaan latar belakang yang berat dari plugin lain akan menunggu saat memori rendah atau tugas lain sedang berjalan."
-
 # en-hash: 769cb50c95fd3a43c659aa73aba99e5b
 msgid "Hourly"
 msgstr "Tiap jam"
@@ -1657,6 +1649,14 @@ msgstr "Patch yang cocok: %s (repo: %s / %s)"
 msgid "Matching plugin: %s — tap to cancel"
 msgstr "Mencocokkan plugin: %s — ketuk untuk membatalkan"
 
+# en-hash: 5cdee6d184ca85bc5bb0de9e9c1ffbee
+msgid "Memory Conductor (experimental)"
+msgstr "Memory Conductor (eksperimental)"
+
+# en-hash: cf86983ba84187a1702136c7bc4f9770
+msgid "Memory Conductor helps stop KOReader from running out of memory and closing unexpectedly.\n\nWhen memory is low or another background job is running, heavy background work from other plugins waits its turn, for up to 30 seconds.\n\nThis is experimental. If another plugin starts acting up, turn it off."
+msgstr "Memory Conductor membantu mencegah KOReader kehabisan memori dan tertutup tiba-tiba.\n\nSaat memori rendah atau ada pekerjaan latar lain, pekerjaan latar berat dari plugin lain menunggu giliran hingga 30 detik.\n\nFitur ini eksperimental. Jika plugin lain mulai bermasalah, nonaktifkan."
+
 # en-hash: 1b00479b9973909bf7d7e52b0a542a08
 msgid "Minimum stars"
 msgstr "Bintang minimum"
@@ -1969,6 +1969,10 @@ msgstr "Tidak ada yang dipilih"
 msgid "Not matched with a repository."
 msgstr "Tidak cocok dengan repositori."
 
+# en-hash: 3049dacdbd8857b7f0d88d05364916bd
+msgid "Not now"
+msgstr "Nanti saja"
+
 # en-hash: 9ba66a9f92056682b7d86a38b4bc18c0
 msgid "Not set"
 msgstr "Belum diatur"
@@ -2005,6 +2009,10 @@ msgstr "Mati"
 msgid "Offline Regular"
 msgstr "Offline Reguler"
 
+# en-hash: 521c36a31c2762741cf0f8890cbe05e3
+msgid "On"
+msgstr "Aktif"
+
 # en-hash: c3bf447eabe632720a3aa1a7ce401274
 msgid "Open"
 msgstr "Buka"
@@ -2028,10 +2036,6 @@ msgstr "Opsi ▾"
 # en-hash: 3edf8ca26a1ec14dd6e91dd277ae1de6
 msgid "Origin"
 msgstr "Asal"
-
-# en-hash: 36d07eb4d3053fc632d0c064055d2f9d
-msgid "Other plugins will run without coordination. Storefront's own memory protection stays on."
-msgstr "Plugin lain akan berjalan tanpa koordinasi. Perlindungan memori Storefront sendiri tetap aktif."
 
 # en-hash: b6f4a2ec6356bbd56d49f2096bf9d3d3
 msgid "Owner"
@@ -2817,6 +2821,10 @@ msgstr "Pengujian & Pratinjau"
 msgid "Text editor plugin is not available."
 msgstr "Plugin editor teks tidak tersedia."
 
+# en-hash: 4db71beea9d6b187b1899ec69eff9c7f
+msgid "The device may have run out of memory. Memory Conductor (experimental) can help prevent this by making heavy background work from other plugins take turns."
+msgstr "Perangkat mungkin kehabisan memori. Memory Conductor (eksperimental) dapat membantu mencegahnya dengan membuat pekerjaan latar berat dari plugin lain bergiliran."
+
 # en-hash: e4d909c290d0fb1ca068ffaddf22cbd0
 msgid "The quick brown fox jumps over the lazy dog."
 msgstr "Saya ingin makan nasi goreng pedas manis enak sekali."
@@ -2896,6 +2904,14 @@ msgstr "Lapisan transparan (halaman terlihat di belakang)"
 # en-hash: 87c4c4558e9a94b6d2e94fe7a408b616
 msgid "Trigger on every startup (testing)"
 msgstr "Picu setiap kali memulai (pengujian)"
+
+# en-hash: 8e61d99ca246955cc31b67a365b2a216
+msgid "Turn off"
+msgstr "Nonaktifkan"
+
+# en-hash: d154a5ff03bd9ccd568018f5e51d00cb
+msgid "Turn on"
+msgstr "Aktifkan"
 
 # en-hash: a1fa27779242b4902f7ae3bdd5c6d508
 msgid "Type"

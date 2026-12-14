@@ -2782,6 +2782,51 @@ end
         MainStorefront._installed_tab_items_cache = nil
     end
 
+    -- Memory Conductor: off by default, offered after an unexpected close
+    do
+        local MainStorefront = require("main")
+        local Conductor = require("storefront_conductor")
+        local Settings = require("storefront_settings")
+        local UIManagerMock = package.loaded["ui/uimanager"]
+        local orig_show = UIManagerMock.show
+        local shown = {}
+        UIManagerMock.show = function(_, widget) table.insert(shown, widget) end
+        local function reset()
+            Settings:saveSetting("conductor_manage_other_plugins", nil)
+            Settings:saveSetting("conductor_offer_count", nil)
+            shown = {}
+        end
+        local report = { level = "critical", avail_kb = 9000, jobs = {}, children = {} }
+        local function crash()
+            MainStorefront._showPreviousSessionNotice(report)
+            return shown[#shown]
+        end
+
+        reset()
+        check("Memory Conductor is off by default", Conductor.getManageSetting(), false)
+        local offer = crash()
+        check("Offered after an unexpected close", type(offer.ok_callback), "function")
+        check("Declining leaves it off", Conductor.getManageSetting(), false)
+        check("Offered a second time", type(crash().ok_callback), "function")
+        check("Not offered a third time", crash().ok_callback, nil)
+        check("The notice itself is still shown", #shown, 3)
+
+        reset()
+        crash().ok_callback()
+        check("Accepting turns it on", Conductor.getManageSetting(), true)
+        check("And applies right away", Conductor.isManagingOtherPlugins(), true)
+        check("No offer once it's on", crash().ok_callback, nil)
+
+        reset()
+        Conductor.saveManageSetting(false)
+        check("Turning it off applies right away", Conductor.isManagingOtherPlugins(), false)
+        check("No offer to someone who turned it off", crash().ok_callback, nil)
+
+        reset()
+        Settings:flush()
+        UIManagerMock.show = orig_show
+    end
+
     -- Direct API deprecation notice: shown once, and only in direct mode
     do
         local MainStorefront = require("main")

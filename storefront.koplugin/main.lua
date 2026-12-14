@@ -142,15 +142,10 @@ storefront_patch_mgr:init(Storefront)
 
 Storefront.instance = Storefront
 
---- Applies the "Coordinate other plugins" setting (on unless turned off).
+--- Applies the "Memory Conductor (experimental)" setting (off unless turned on).
 local function applyConductorSettings(Conductor)
     if not (Conductor and Conductor.setManageOtherPlugins) then return end
-    local ok_s, Settings = pcall(require, "storefront_settings")
-    local manage = true
-    if ok_s and Settings and Settings.readSetting then
-        manage = Settings:readSetting("conductor_manage_other_plugins") ~= false
-    end
-    Conductor.setManageOtherPlugins(manage)
+    Conductor.setManageOtherPlugins(Conductor.getManageSetting())
 end
 
 -- Install Memory Conductor hooks at module-load time so plugins alphabetically
@@ -11579,7 +11574,8 @@ end
 
 
 
---- Tells the user, once, what was running when KOReader last closed unexpectedly.
+--- Tells the user, once, what was running when KOReader last closed unexpectedly,
+--- and offers the Memory Conductor if they haven't decided about it yet.
 ---@param report table { level, avail_kb, jobs, children }
 local function showPreviousSessionNotice(report)
     local lines = {}
@@ -11613,8 +11609,20 @@ local function showPreviousSessionNotice(report)
     if #running > 0 then
         lines[#lines + 1] = string.format(_("Running at the time: %s"), table.concat(running, ", "))
     end
-    UIManager:show(InfoMessage:new{ text = table.concat(lines, "\n\n") })
+    local Conductor = require("storefront_conductor")
+    if not Conductor.takeOffer() then
+        UIManager:show(InfoMessage:new{ text = table.concat(lines, "\n\n") })
+        return
+    end
+    lines[#lines + 1] = _("The device may have run out of memory. Memory Conductor (experimental) can help prevent this by making heavy background work from other plugins take turns.")
+    UIManager:show(ConfirmBox:new{
+        text = table.concat(lines, "\n\n"),
+        ok_text = _("Turn on"),
+        cancel_text = _("Not now"),
+        ok_callback = function() Conductor.saveManageSetting(true) end,
+    })
 end
+Storefront._showPreviousSessionNotice = showPreviousSessionNotice
 
 --- Installs the Memory Conductor hooks and registers Storefront's reclaim profile.
 function Storefront:registerWithConductor()

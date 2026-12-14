@@ -509,9 +509,6 @@ msgstr "Connecting…"
 msgid "Continue"
 msgstr "Continue"
 
-msgid "Coordinate other plugins"
-msgstr "Coordinate other plugins"
-
 msgid "Copied to '%s'."
 msgstr "Copied to '%s'."
 
@@ -986,9 +983,6 @@ msgstr "Go to page"
 msgid "HTTP error"
 msgstr "HTTP error"
 
-msgid "Heavy background work from other plugins will wait while memory is low or another job is running."
-msgstr "Heavy background work from other plugins will wait while memory is low or another job is running."
-
 msgid "Hourly"
 msgstr "Hourly"
 
@@ -1244,6 +1238,12 @@ msgstr "Matching patches: %s (repos: %s / %s)"
 msgid "Matching plugin: %s — tap to cancel"
 msgstr "Matching plugin: %s — tap to cancel"
 
+msgid "Memory Conductor (experimental)"
+msgstr "Memory Conductor (experimental)"
+
+msgid "Memory Conductor helps stop KOReader from running out of memory and closing unexpectedly.\n\nWhen memory is low or another background job is running, heavy background work from other plugins waits its turn, for up to 30 seconds.\n\nThis is experimental. If another plugin starts acting up, turn it off."
+msgstr "Memory Conductor helps stop KOReader from running out of memory and closing unexpectedly.\n\nWhen memory is low or another background job is running, heavy background work from other plugins waits its turn, for up to 30 seconds.\n\nThis is experimental. If another plugin starts acting up, turn it off."
+
 msgid "Minimum stars"
 msgstr "Minimum stars"
 
@@ -1478,6 +1478,9 @@ msgstr "None selected"
 msgid "Not matched with a repository."
 msgstr "Not matched with a repository."
 
+msgid "Not now"
+msgstr "Not now"
+
 msgid "Not set"
 msgstr "Not set"
 
@@ -1505,6 +1508,9 @@ msgstr "Off"
 msgid "Offline Regular"
 msgstr "Offline Regular"
 
+msgid "On"
+msgstr "On"
+
 msgid "Open"
 msgstr "Open"
 
@@ -1522,9 +1528,6 @@ msgstr "Options ▾"
 
 msgid "Origin"
 msgstr "Origin"
-
-msgid "Other plugins will run without coordination. Storefront's own memory protection stays on."
-msgstr "Other plugins will run without coordination. Storefront's own memory protection stays on."
 
 msgid "Owner"
 msgstr "Owner"
@@ -2114,6 +2117,9 @@ msgstr "Testing & Preview"
 msgid "Text editor plugin is not available."
 msgstr "Text editor plugin is not available."
 
+msgid "The device may have run out of memory. Memory Conductor (experimental) can help prevent this by making heavy background work from other plugins take turns."
+msgstr "The device may have run out of memory. Memory Conductor (experimental) can help prevent this by making heavy background work from other plugins take turns."
+
 msgid "The quick brown fox jumps over the lazy dog."
 msgstr "The quick brown fox jumps over the lazy dog."
 
@@ -2173,6 +2179,12 @@ msgstr "Transparent overlay (page content visible behind)"
 
 msgid "Trigger on every startup (testing)"
 msgstr "Trigger on every startup (testing)"
+
+msgid "Turn off"
+msgstr "Turn off"
+
+msgid "Turn on"
+msgstr "Turn on"
 
 msgid "Type"
 msgstr "Type"

@@ -486,23 +486,24 @@ function StorefrontSettingsCard.show(Storefront, initial_view, on_close)
             end)
 
             -- Memory Conductor: whether other plugins' heavy background work is coordinated
-            local ConductorSettings = getStorefrontSettings()
-            local manage_others = ConductorSettings:readSetting("conductor_manage_other_plugins") ~= false
-            add_row(content_vg, manage_others and "check-square.svg" or "square.svg", _("Coordinate other plugins"), nil, function()
-                local next_val = not manage_others
-                ConductorSettings:saveSetting("conductor_manage_other_plugins", next_val)
-                ConductorSettings:flush()
-                local ok_c, Conductor = pcall(require, "storefront_conductor")
-                if ok_c and Conductor and Conductor.setManageOtherPlugins then
-                    Conductor.setManageOtherPlugins(next_val)
-                end
-                InfoMessage:new{
-                    text = next_val
-                        and _("Heavy background work from other plugins will wait while memory is low or another job is running.")
-                        or _("Other plugins will run without coordination. Storefront's own memory protection stays on."),
-                    timeout = 4,
-                }:show()
-                renderView("root")
+            local Conductor = require("storefront_conductor")
+            local manage_others = Conductor.getManageSetting()
+            local conductor_widget = TextWidget:new{
+                text = (manage_others and _("On") or _("Off")) .. " ›",
+                face = Font:getFace("cfont", subtext_font_size),
+                fgcolor = storefront_theme.color_label_dim,
+            }
+            add_row(content_vg, "cpu.svg", _("Memory Conductor (experimental)"), conductor_widget, function()
+                -- Explained in a dialog, which stays on top; a toast ends up behind this card.
+                UIManager:show(require("ui/widget/confirmbox"):new{
+                    text = _("Memory Conductor helps stop KOReader from running out of memory and closing unexpectedly.\n\nWhen memory is low or another background job is running, heavy background work from other plugins waits its turn, for up to 30 seconds.\n\nThis is experimental. If another plugin starts acting up, turn it off."),
+                    ok_text = manage_others and _("Turn off") or _("Turn on"),
+                    cancel_text = _("Cancel"),
+                    ok_callback = function()
+                        Conductor.saveManageSetting(not manage_others)
+                        renderView("root")
+                    end,
+                })
             end)
 
             -- Category 4: Blueprints
