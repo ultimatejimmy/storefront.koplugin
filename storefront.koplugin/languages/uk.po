@@ -1497,14 +1497,6 @@ msgstr "Елементів на сторінку"
 msgid "Items per page: %d"
 msgstr "Елементів на сторінці: %d"
 
-# en-hash: beaab0af7415618435b60a75b9ba0c89
-msgid "KOReader closed unexpectedly last time, while memory was low (%d MB free)."
-msgstr "Минулого разу KOReader несподівано закрився, коли бракувало пам’яті (вільно %d МБ)."
-
-# en-hash: d6abce445dbe1467dd4172f4933b419a
-msgid "KOReader closed unexpectedly last time."
-msgstr "Минулого разу KOReader несподівано закрився."
-
 # en-hash: c8c81675e90dfd09fe7debb682b369a7
 msgid "Keep for now"
 msgstr "Поки залишити"
@@ -1653,9 +1645,9 @@ msgstr "Зв'язування плагіна: %s — натисніть для �
 msgid "Memory Conductor (experimental)"
 msgstr "Memory Conductor (експеримент)"
 
-# en-hash: cf86983ba84187a1702136c7bc4f9770
-msgid "Memory Conductor helps stop KOReader from running out of memory and closing unexpectedly.\n\nWhen memory is low or another background job is running, heavy background work from other plugins waits its turn, for up to 30 seconds.\n\nThis is experimental. If another plugin starts acting up, turn it off."
-msgstr "Memory Conductor допомагає запобігти нестачі пам'яті та неочікуваному закриттю KOReader.\n\nКоли пам'яті мало або вже виконується інше фонове завдання, важкі завдання інших плагінів чекають своєї черги до 30 секунд.\n\nЦе експериментальна функція. Якщо інший плагін почне працювати неправильно, вимкніть її."
+# en-hash: ed782bfa5d293d3eb3da107bbf2b8db9
+msgid "Memory Conductor is a Storefront feature that helps stop KOReader from running out of memory and closing unexpectedly.\n\nIt makes plugins take turns when they do heavy work in the background, so some tasks may start up to 30 seconds late.\n\nThis is experimental. If another plugin starts acting up, turn it off."
+msgstr "Memory Conductor — функція Storefront, яка допомагає запобігти нестачі пам'яті та неочікуваному закриттю KOReader.\n\nПлагіни виконують важку фонову роботу по черзі, тому деякі завдання можуть початися із затримкою до 30 секунд.\n\nЦе експериментальна функція. Якщо інший плагін почне працювати неправильно, вимкніть її."
 
 # en-hash: 1b00479b9973909bf7d7e52b0a542a08
 msgid "Minimum stars"
@@ -2441,10 +2433,6 @@ msgstr "Перезапустити"
 msgid "Restore: %s"
 msgstr "Відновити: %s"
 
-# en-hash: 5ad7d492f7c8e8fc933979cae93eb914
-msgid "Running at the time: %s"
-msgstr "У той момент виконувалося: %s"
-
 # en-hash: 83936a3f80ba44c78c9911f5445f2994
 msgid "Sample Text"
 msgstr "Зразок тексту"
@@ -2749,9 +2737,21 @@ msgstr "Storefront (Добірка)"
 msgid "Storefront cache refreshed."
 msgstr "Кеш Storefront оновлено."
 
+# en-hash: bcb833d9dfde0df7791c9fa25a45412b
+msgid "Storefront has an experimental feature called Memory Conductor that can help prevent this. It makes plugins take turns when they do heavy work in the background.\n\nYou can change this later in Storefront's settings."
+msgstr "Storefront має експериментальну функцію Memory Conductor, яка допомагає цьому запобігти. З нею плагіни виконують важку фонову роботу по черзі.\n\nЦе можна змінити пізніше в налаштуваннях Storefront."
+
 # en-hash: 979936c531edc87a0ad5e09bea0c7ef2
 msgid "Storefront is up to date (v%s)."
 msgstr "Storefront актуальний (v%s)."
+
+# en-hash: 8d0ce54222ba69d8e96dfb0338d1e50d
+msgid "Storefront noticed that KOReader closed unexpectedly last time. This can happen when a device runs out of memory."
+msgstr "Storefront помітив, що минулого разу KOReader неочікувано закрився. Таке буває, коли пристрою бракує пам'яті."
+
+# en-hash: d45b2ecc54bc0a299bef1def8f4bfb9f
+msgid "Storefront noticed that KOReader closed unexpectedly last time. Your device was low on memory."
+msgstr "Storefront помітив, що минулого разу KOReader неочікувано закрився. На пристрої було мало пам'яті."
 
 # en-hash: 8decbc8ca8cf516ff56a0aa25ef650e0
 msgid "Storefront refresh failed: "
@@ -2820,10 +2820,6 @@ msgstr "Тестування та перегляд"
 # en-hash: e60eb6a944962445b77455f99dd667be
 msgid "Text editor plugin is not available."
 msgstr "Плагін текстового редактора недоступний."
-
-# en-hash: 4db71beea9d6b187b1899ec69eff9c7f
-msgid "The device may have run out of memory. Memory Conductor (experimental) can help prevent this by making heavy background work from other plugins take turns."
-msgstr "Можливо, пристрою забракло пам'яті. Memory Conductor (експеримент) допомагає цьому запобігти: важкі фонові завдання інших плагінів виконуються по черзі."
 
 # en-hash: e4d909c290d0fb1ca068ffaddf22cbd0
 msgid "The quick brown fox jumps over the lazy dog."

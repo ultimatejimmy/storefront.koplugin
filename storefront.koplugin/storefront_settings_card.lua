@@ -496,7 +496,7 @@ function StorefrontSettingsCard.show(Storefront, initial_view, on_close)
             add_row(content_vg, "cpu.svg", _("Memory Conductor (experimental)"), conductor_widget, function()
                 -- Explained in a dialog, which stays on top; a toast ends up behind this card.
                 UIManager:show(require("ui/widget/confirmbox"):new{
-                    text = _("Memory Conductor helps stop KOReader from running out of memory and closing unexpectedly.\n\nWhen memory is low or another background job is running, heavy background work from other plugins waits its turn, for up to 30 seconds.\n\nThis is experimental. If another plugin starts acting up, turn it off."),
+                    text = _("Memory Conductor is a Storefront feature that helps stop KOReader from running out of memory and closing unexpectedly.\n\nIt makes plugins take turns when they do heavy work in the background, so some tasks may start up to 30 seconds late.\n\nThis is experimental. If another plugin starts acting up, turn it off."),
                     ok_text = manage_others and _("Turn off") or _("Turn on"),
                     cancel_text = _("Cancel"),
                     ok_callback = function()

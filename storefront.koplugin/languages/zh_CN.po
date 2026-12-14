@@ -1497,14 +1497,6 @@ msgstr "每页显示项数"
 msgid "Items per page: %d"
 msgstr "每页项目数：%d"
 
-# en-hash: beaab0af7415618435b60a75b9ba0c89
-msgid "KOReader closed unexpectedly last time, while memory was low (%d MB free)."
-msgstr "上次 KOReader 在内存不足时意外关闭（可用 %d MB）。"
-
-# en-hash: d6abce445dbe1467dd4172f4933b419a
-msgid "KOReader closed unexpectedly last time."
-msgstr "上次 KOReader 意外关闭。"
-
 # en-hash: c8c81675e90dfd09fe7debb682b369a7
 msgid "Keep for now"
 msgstr "暂时保留"
@@ -1653,9 +1645,9 @@ msgstr "正在匹配插件：%s — 点击取消"
 msgid "Memory Conductor (experimental)"
 msgstr "Memory Conductor（实验性）"
 
-# en-hash: cf86983ba84187a1702136c7bc4f9770
-msgid "Memory Conductor helps stop KOReader from running out of memory and closing unexpectedly.\n\nWhen memory is low or another background job is running, heavy background work from other plugins waits its turn, for up to 30 seconds.\n\nThis is experimental. If another plugin starts acting up, turn it off."
-msgstr "Memory Conductor 有助于防止 KOReader 因内存不足而意外关闭。\n\n当内存不足或有其他后台任务运行时，其他插件的繁重后台任务会排队等待，最长 30 秒。\n\n此功能为实验性功能。如果其他插件出现异常，请将其关闭。"
+# en-hash: ed782bfa5d293d3eb3da107bbf2b8db9
+msgid "Memory Conductor is a Storefront feature that helps stop KOReader from running out of memory and closing unexpectedly.\n\nIt makes plugins take turns when they do heavy work in the background, so some tasks may start up to 30 seconds late.\n\nThis is experimental. If another plugin starts acting up, turn it off."
+msgstr "Memory Conductor 是 Storefront 的一项功能，有助于防止 KOReader 因内存不足而意外关闭。\n\n它会让各插件轮流执行繁重的后台任务，因此部分任务可能最多延迟 30 秒开始。\n\n此功能为实验性功能。如果其他插件出现异常，请将其关闭。"
 
 # en-hash: 1b00479b9973909bf7d7e52b0a542a08
 msgid "Minimum stars"
@@ -2441,10 +2433,6 @@ msgstr "立即重启"
 msgid "Restore: %s"
 msgstr "还原：%s"
 
-# en-hash: 5ad7d492f7c8e8fc933979cae93eb914
-msgid "Running at the time: %s"
-msgstr "当时正在运行：%s"
-
 # en-hash: 83936a3f80ba44c78c9911f5445f2994
 msgid "Sample Text"
 msgstr "示例文本"
@@ -2749,9 +2737,21 @@ msgstr "Storefront (精选)"
 msgid "Storefront cache refreshed."
 msgstr "商店缓存已刷新。"
 
+# en-hash: bcb833d9dfde0df7791c9fa25a45412b
+msgid "Storefront has an experimental feature called Memory Conductor that can help prevent this. It makes plugins take turns when they do heavy work in the background.\n\nYou can change this later in Storefront's settings."
+msgstr "Storefront 有一项名为 Memory Conductor 的实验性功能，有助于避免此问题。它会让各插件轮流执行繁重的后台任务。\n\n你以后可以在 Storefront 设置中更改。"
+
 # en-hash: 979936c531edc87a0ad5e09bea0c7ef2
 msgid "Storefront is up to date (v%s)."
 msgstr "Storefront 已是最新版本 (v%s)。"
+
+# en-hash: 8d0ce54222ba69d8e96dfb0338d1e50d
+msgid "Storefront noticed that KOReader closed unexpectedly last time. This can happen when a device runs out of memory."
+msgstr "Storefront 发现 KOReader 上次意外关闭。设备内存耗尽时可能会出现这种情况。"
+
+# en-hash: d45b2ecc54bc0a299bef1def8f4bfb9f
+msgid "Storefront noticed that KOReader closed unexpectedly last time. Your device was low on memory."
+msgstr "Storefront 发现 KOReader 上次意外关闭。当时设备内存不足。"
 
 # en-hash: 8decbc8ca8cf516ff56a0aa25ef650e0
 msgid "Storefront refresh failed: "
@@ -2820,10 +2820,6 @@ msgstr "测试与预览"
 # en-hash: e60eb6a944962445b77455f99dd667be
 msgid "Text editor plugin is not available."
 msgstr "文本编辑器插件不可用。"
-
-# en-hash: 4db71beea9d6b187b1899ec69eff9c7f
-msgid "The device may have run out of memory. Memory Conductor (experimental) can help prevent this by making heavy background work from other plugins take turns."
-msgstr "设备可能内存不足。Memory Conductor（实验性）可让其他插件的繁重后台任务轮流执行，有助于避免此问题。"
 
 # en-hash: e4d909c290d0fb1ca068ffaddf22cbd0
 msgid "The quick brown fox jumps over the lazy dog."

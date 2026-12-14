@@ -11574,49 +11574,21 @@ end
 
 
 
---- Tells the user, once, what was running when KOReader last closed unexpectedly,
---- and offers the Memory Conductor if they haven't decided about it yet.
+--- Tells the user, once, that KOReader last closed unexpectedly, and offers the
+--- Memory Conductor if they haven't decided about it yet. What was running at the
+--- time is in Storefront's log.
 ---@param report table { level, avail_kb, jobs, children }
 local function showPreviousSessionNotice(report)
-    local lines = {}
-    if report.level ~= "ok" and tonumber(report.avail_kb) then
-        lines[1] = string.format(_("KOReader closed unexpectedly last time, while memory was low (%d MB free)."),
-            math.floor(report.avail_kb / 1024))
-    else
-        lines[1] = _("KOReader closed unexpectedly last time.")
-    end
-    local running, seen = {}, {}
-    local function add(name)
-        if name and not seen[name] then
-            seen[name] = true
-            running[#running + 1] = name
-        end
-    end
-    for __, job in ipairs(report.jobs or {}) do
-        local plugin, task = tostring(job):match("^([^:]+):(.+)$")
-        add(plugin and string.format("%s (%s)", plugin, (task:gsub("_", " "))) or tostring(job))
-    end
-    for __, plugin in ipairs(report.children or {}) do
-        plugin = tostring(plugin)
-        -- Skip a plugin already listed with its job
-        local prefix = plugin .. " ("
-        local listed = seen[plugin] or false
-        for name in pairs(seen) do
-            if name:sub(1, #prefix) == prefix then listed = true end
-        end
-        if not listed then add(plugin) end
-    end
-    if #running > 0 then
-        lines[#lines + 1] = string.format(_("Running at the time: %s"), table.concat(running, ", "))
-    end
+    local text = report.level ~= "ok"
+        and _("Storefront noticed that KOReader closed unexpectedly last time. Your device was low on memory.")
+        or _("Storefront noticed that KOReader closed unexpectedly last time. This can happen when a device runs out of memory.")
     local Conductor = require("storefront_conductor")
     if not Conductor.takeOffer() then
-        UIManager:show(InfoMessage:new{ text = table.concat(lines, "\n\n") })
+        UIManager:show(InfoMessage:new{ text = text })
         return
     end
-    lines[#lines + 1] = _("The device may have run out of memory. Memory Conductor (experimental) can help prevent this by making heavy background work from other plugins take turns.")
     UIManager:show(ConfirmBox:new{
-        text = table.concat(lines, "\n\n"),
+        text = text .. "\n\n" .. _("Storefront has an experimental feature called Memory Conductor that can help prevent this. It makes plugins take turns when they do heavy work in the background.\n\nYou can change this later in Storefront's settings."),
         ok_text = _("Turn on"),
         cancel_text = _("Not now"),
         ok_callback = function() Conductor.saveManageSetting(true) end,

@@ -1124,12 +1124,6 @@ msgstr "Items per page"
 msgid "Items per page: %d"
 msgstr "Items per page: %d"
 
-msgid "KOReader closed unexpectedly last time, while memory was low (%d MB free)."
-msgstr "KOReader closed unexpectedly last time, while memory was low (%d MB free)."
-
-msgid "KOReader closed unexpectedly last time."
-msgstr "KOReader closed unexpectedly last time."
-
 msgid "Keep for now"
 msgstr "Keep for now"
 
@@ -1241,8 +1235,8 @@ msgstr "Matching plugin: %s — tap to cancel"
 msgid "Memory Conductor (experimental)"
 msgstr "Memory Conductor (experimental)"
 
-msgid "Memory Conductor helps stop KOReader from running out of memory and closing unexpectedly.\n\nWhen memory is low or another background job is running, heavy background work from other plugins waits its turn, for up to 30 seconds.\n\nThis is experimental. If another plugin starts acting up, turn it off."
-msgstr "Memory Conductor helps stop KOReader from running out of memory and closing unexpectedly.\n\nWhen memory is low or another background job is running, heavy background work from other plugins waits its turn, for up to 30 seconds.\n\nThis is experimental. If another plugin starts acting up, turn it off."
+msgid "Memory Conductor is a Storefront feature that helps stop KOReader from running out of memory and closing unexpectedly.\n\nIt makes plugins take turns when they do heavy work in the background, so some tasks may start up to 30 seconds late.\n\nThis is experimental. If another plugin starts acting up, turn it off."
+msgstr "Memory Conductor is a Storefront feature that helps stop KOReader from running out of memory and closing unexpectedly.\n\nIt makes plugins take turns when they do heavy work in the background, so some tasks may start up to 30 seconds late.\n\nThis is experimental. If another plugin starts acting up, turn it off."
 
 msgid "Minimum stars"
 msgstr "Minimum stars"
@@ -1832,9 +1826,6 @@ msgstr "Restart now"
 msgid "Restore: %s"
 msgstr "Restore: %s"
 
-msgid "Running at the time: %s"
-msgstr "Running at the time: %s"
-
 msgid "Sample Text"
 msgstr "Sample Text"
 
@@ -2063,8 +2054,17 @@ msgstr "Storefront (Curated)"
 msgid "Storefront cache refreshed."
 msgstr "Storefront cache refreshed."
 
+msgid "Storefront has an experimental feature called Memory Conductor that can help prevent this. It makes plugins take turns when they do heavy work in the background.\n\nYou can change this later in Storefront's settings."
+msgstr "Storefront has an experimental feature called Memory Conductor that can help prevent this. It makes plugins take turns when they do heavy work in the background.\n\nYou can change this later in Storefront's settings."
+
 msgid "Storefront is up to date (v%s)."
 msgstr "Storefront is up to date (v%s)."
+
+msgid "Storefront noticed that KOReader closed unexpectedly last time. This can happen when a device runs out of memory."
+msgstr "Storefront noticed that KOReader closed unexpectedly last time. This can happen when a device runs out of memory."
+
+msgid "Storefront noticed that KOReader closed unexpectedly last time. Your device was low on memory."
+msgstr "Storefront noticed that KOReader closed unexpectedly last time. Your device was low on memory."
 
 msgid "Storefront refresh failed: "
 msgstr "Storefront refresh failed: "
@@ -2116,9 +2116,6 @@ msgstr "Testing & Preview"
 
 msgid "Text editor plugin is not available."
 msgstr "Text editor plugin is not available."
-
-msgid "The device may have run out of memory. Memory Conductor (experimental) can help prevent this by making heavy background work from other plugins take turns."
-msgstr "The device may have run out of memory. Memory Conductor (experimental) can help prevent this by making heavy background work from other plugins take turns."
 
 msgid "The quick brown fox jumps over the lazy dog."
 msgstr "The quick brown fox jumps over the lazy dog."

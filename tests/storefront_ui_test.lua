@@ -2806,6 +2806,7 @@ end
         check("Memory Conductor is off by default", Conductor.getManageSetting(), false)
         local offer = crash()
         check("Offered after an unexpected close", type(offer.ok_callback), "function")
+        check("Offer says it comes from Storefront", offer.text:find("Storefront has an experimental feature", 1, true) ~= nil, true)
         check("Declining leaves it off", Conductor.getManageSetting(), false)
         check("Offered a second time", type(crash().ok_callback), "function")
         check("Not offered a third time", crash().ok_callback, nil)
