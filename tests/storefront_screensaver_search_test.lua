@@ -565,6 +565,42 @@ check("Open collection: second item", open_cards[2]._entry.id, "f-high")
 check("Open collection: only its items", open_cards[3], nil)
 SS.getCachedCollections = real_get_cols
 
+-- Test 22: grid tiles keep the 3:4 image shape on tall, narrow phone screens;
+-- screens wide enough for 3 columns keep their layout
+local Dev = package.loaded["device"]
+local real_screen = Dev.screen
+local function gridFor(w, h, f)
+    Dev.screen = {
+        getWidth = function() return w end,
+        getHeight = function() return h end,
+        scaleBySize = function(_, v) return math.floor(v * f) end,
+    }
+    freshState()
+    local big = {}
+    for i = 1, 60 do big[i] = { id = "g-" .. i, title = "G" .. i, source = "Storefront", downloads = 100 - i } end
+    Storefront.screensavers_cache = big
+    Storefront.browser_state.screensaver_sources = { storefront = true, readerbackdrop = true }
+    Storefront.browser_state.screensaver_sort = "downloads"
+    local g = Storefront:buildScreensaverEntries()[1]
+    local c = g.cards[1]
+    return #g.grid_rows, #g.grid_rows[1], c._inner_w, c._img_h
+end
+for _, f in ipairs({ 2.0, 2.5, 3.0 }) do
+    local rows, cols, iw, ih = gridFor(1080, 2400, f)
+    check("Phone x" .. f .. ": 3 columns", cols, 3)
+    check("Phone x" .. f .. ": tile image is 3:4", ih, math.floor(iw * 4 / 3))
+    check("Phone x" .. f .. ": at least 2 rows", rows >= 2, true)
+end
+local k_rows, k_cols, k_iw, k_ih = gridFor(1236, 1648, 1.8)
+check("Kindle Paperwhite: 3 rows", k_rows, 3)
+check("Kindle Paperwhite: 4 columns", k_cols, 4)
+check("Kindle Paperwhite: image box unchanged", k_iw .. "x" .. k_ih, "266x302")
+local s_rows, s_cols, s_iw, s_ih = gridFor(600, 800, 1)
+check("600x800: 2 rows", s_rows, 2)
+check("600x800: 3 columns", s_cols, 3)
+check("600x800: image box unchanged", s_iw .. "x" .. s_ih, "175x226")
+Dev.screen = real_screen
+
 if failures > 0 then
     print(string.format("\nFAILED: %d errors", failures))
     os.exit(1)

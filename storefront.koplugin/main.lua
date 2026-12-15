@@ -8533,6 +8533,8 @@ function Storefront:warmupScreensaversCache()
 end
 
 local MAX_FEATURED_COLLECTION_CARDS = 3
+-- Upper bound on grid rows, to limit how many thumbnails one page loads
+local MAX_SCREENSAVER_GRID_ROWS = 5
 local COLLECTION_THUMB_URL = "https://raw.githubusercontent.com/ultimatejimmy/storefront-screensavers/main/images/collections/thumbnails/"
 
 -- Featured collections shown as cards before the featured screensavers.
@@ -8656,6 +8658,23 @@ function Storefront:buildScreensaverEntries(available_list_height, available_lis
 
     local card_w   = math.floor((usable_w - gap * (cols - 1)) / cols)
     local inner_w  = card_w - (card_pad * 2)
+
+    -- Narrow screens (tall phones): the minimum of 3 columns leaves tiles too
+    -- narrow for the height chosen above, so each 3:4 image is shrunk inside a
+    -- tall, mostly blank tile. Size tiles to the image width instead and fit as
+    -- many rows as the height allows; what is left over (less than a row) stays
+    -- at the bottom. Screens wide enough for 3 columns keep the layout above.
+    if candidate_cols < cols then
+        local fit_img_h  = math.floor(inner_w * 4 / 3)
+        local fit_card_h = fit_img_h + card_overhead
+        local fit_rows   = math.floor((usable_h - sc(16) + gap) / (fit_card_h + gap))
+        fit_rows = math.min(fit_rows, MAX_SCREENSAVER_GRID_ROWS)
+        if fit_rows >= rows_per_page then
+            rows_per_page = fit_rows
+            card_h = fit_card_h
+            img_h  = fit_img_h
+        end
+    end
     local page_size = rows_per_page * cols
 
     -- ---- Filter & sort the catalog ----------------------------------------
