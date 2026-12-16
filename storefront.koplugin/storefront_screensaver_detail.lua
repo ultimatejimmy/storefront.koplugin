@@ -267,7 +267,9 @@ function StorefrontScreensaverDetail:init()
     local meta_label = HorizontalGroup:new(meta_items)
 
     -- Credit link for ReaderBackdrop images (their terms ask for a link to the
-    -- image's page). E-readers cannot open links, so tapping shows a QR code.
+    -- image's page). Tapping opens it in the browser where KOReader can (Android,
+    -- desktop); elsewhere it offers Copy and a QR code, as KOReader does for links
+    -- in books.
     local source_widget = nil
     local ok_ssui, SSUI = pcall(require, "storefront_screensavers_ui")
     local source_url = ok_ssui and SSUI and SSUI.getSourcePageUrl and SSUI.getSourcePageUrl(item)
@@ -291,10 +293,38 @@ function StorefrontScreensaverDetail:init()
             },
         }
         function source_widget:onSfssSourceTap()
-            local ok_qr, QRMessage = pcall(require, "ui/widget/qrmessage")
-            if ok_qr and QRMessage then
-                UIManager:show(QRMessage:new{ text = source_url, width = math.min(sw, sh) - sc(80) })
+            if Device.canOpenLink and Device:canOpenLink() then
+                -- Android hands this to the default installed browser
+                Device:openLink(source_url)
+                return true
             end
+            -- KOReader's own labels, already translated in every language
+            local kgettext = require("gettext")
+            local ButtonDialog = require("ui/widget/buttondialog")
+            local dialog
+            local row = {}
+            if Device.hasClipboard and Device:hasClipboard() and Device.input and Device.input.setClipboardText then
+                table.insert(row, {
+                    text = kgettext("Copy"),
+                    callback = function()
+                        Device.input.setClipboardText(source_url)
+                        UIManager:close(dialog)
+                    end,
+                })
+            end
+            table.insert(row, {
+                text = kgettext("Show QR code"),
+                callback = function()
+                    UIManager:close(dialog)
+                    local ok_qr, QRMessage = pcall(require, "ui/widget/qrmessage")
+                    if ok_qr and QRMessage then
+                        -- Half the short side: easy to scan, not a full-screen takeover
+                        UIManager:show(QRMessage:new{ text = source_url, width = math.floor(math.min(sw, sh) * 0.5) })
+                    end
+                end,
+            })
+            dialog = ButtonDialog:new{ title = source_url, buttons = { row } }
+            UIManager:show(dialog)
             return true
         end
     end
