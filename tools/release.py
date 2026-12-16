@@ -3,6 +3,15 @@ import re
 import subprocess
 from pathlib import Path
 
+# Windows consoles often use a legacy code page that can't print the emoji below;
+# print what can be printed instead of crashing after the release is pushed.
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(errors="replace")
+    except (AttributeError, ValueError):
+        pass
+
+
 def run_cmd(cmd):
     print(f"Running: {' '.join(cmd)}")
     subprocess.run(cmd, check=True)
