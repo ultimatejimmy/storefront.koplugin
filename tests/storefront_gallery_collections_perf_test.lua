@@ -59,8 +59,9 @@ assert_eq("Storefront-hosted rb-* routes to images/thumbnails/rb-a143886c.png",
 
 local item_remote = { id = "rb-external", source = "ReaderBackdrop", fullUrl = "https://external.org/wallpaper.jpg" }
 StorefrontScreensavers.normalizeItem(item_remote)
-assert_eq("External ReaderBackdrop routes to images/thumbnails/rb/rb-external.jpg",
-    item_remote.thumbnailUrl, "https://raw.githubusercontent.com/ultimatejimmy/storefront-screensavers/main/images/thumbnails/rb/rb-external.jpg")
+-- ReaderBackdrop's terms: their thumbnails only, never a hosted copy
+assert_eq("External ReaderBackdrop without a thumbnail gets no hosted one",
+    item_remote.thumbnailUrl, nil)
 
 -- 5. Collections fetchCollections changed flag on not_modified
 local mock_net = {

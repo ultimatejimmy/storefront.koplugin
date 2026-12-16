@@ -54,8 +54,9 @@ local function run()
     StorefrontScreensavers.normalizeItem(rb_item)
     assertTest(rb_item.source == "ReaderBackdrop", "ReaderBackdrop item detected from rb- prefix")
     assertTest(rb_item.fullUrl == "https://67n00ixa74.ufs.sh/f/0592cf39-1i9bny.png", "ReaderBackdrop fullUrl preserved")
-    assertTest(rb_item.thumbnailUrl:find("thumbnails/rb/rb%-a9e46fd39d40fa3%.jpg") ~= nil, "ReaderBackdrop thumbnailUrl routed to lightweight CDN thumbnail")
-    assertTest(rb_item.pluginThumbnailUrl:find("thumbnails/rb/rb%-a9e46fd39d40fa3%.jpg") ~= nil, "ReaderBackdrop pluginThumbnailUrl routed to lightweight CDN thumbnail")
+    -- ReaderBackdrop's terms: no hosted copies. Without their thumbnail the tile shows a placeholder.
+    assertTest(rb_item.thumbnailUrl == nil, "ReaderBackdrop item without a thumbnail gets no hosted one")
+    assertTest(rb_item.pluginThumbnailUrl == nil, "ReaderBackdrop item without a thumbnail gets no hosted plugin thumbnail")
 
     -- Test 2b: Preserve explicit remote thumbnail when distinct from fullUrl
     local rb_custom = {
