@@ -64,7 +64,9 @@ function StorefrontScreensavers.normalizeItem(item)
     end
     if not item.thumbnailUrl or item.thumbnailUrl == "" then
         if is_external_rb then
-            item.thumbnailUrl = string.format("%s/thumbnails/rb/%s.jpg", BASE_IMAGE_URL, id_str)
+            -- ReaderBackdrop thumbnails come only from their API: we do not host any.
+            -- No thumbnail means a placeholder tile, never the full image.
+            item.thumbnailUrl = nil
         elseif is_remote and item.fullUrl and item.fullUrl ~= "" then
             -- On e-ink devices, never download full-size wallpapers as thumbnails
             item.thumbnailUrl = nil
@@ -72,11 +74,8 @@ function StorefrontScreensavers.normalizeItem(item)
             item.thumbnailUrl = string.format("%s/thumbnails/%s.%s", BASE_IMAGE_URL, id_str, ext)
         end
     elseif item.thumbnailUrl == item.fullUrl then
-        if is_external_rb then
-            item.thumbnailUrl = string.format("%s/thumbnails/rb/%s.jpg", BASE_IMAGE_URL, id_str)
-        else
-            item.thumbnailUrl = nil
-        end
+        -- ReaderBackdrop returns the full image as thumbnail when it has none yet
+        item.thumbnailUrl = nil
     end
     if not item.pluginThumbnailUrl or item.pluginThumbnailUrl == "" then
         if is_external_rb then
@@ -779,6 +778,21 @@ function StorefrontScreensavers.fetchCatalog(callback)
     if callback then callback(false, fallback) end
 end
 
+--- The page to credit for a screensaver from ReaderBackdrop, or nil for our own.
+--- ReaderBackdrop asked that each image link to its page there.
+function StorefrontScreensavers.getSourcePageUrl(item)
+    if type(item) ~= "table" then return nil end
+    if item.pageUrl and tostring(item.pageUrl):find("^https://") then
+        return tostring(item.pageUrl)
+    end
+    local rb_id = tostring(item.id or ""):match("^rb%-([%w]+)$")
+    local is_rb = item.source == "ReaderBackdrop" or rb_id ~= nil
+    if is_rb and rb_id then
+        return "https://readerbackdrop.com/backgrounds/" .. rb_id
+    end
+    return nil
+end
+
 function StorefrontScreensavers.getThumbnailPath(item)
     if item and not item._normalized then
         StorefrontScreensavers.normalizeItem(item)
@@ -825,13 +839,6 @@ function StorefrontScreensavers.fetchThumbnail(item, callback)
     -- Graceful fallback: If transparent pluginThumbnailUrl failed (e.g. 404), try standard thumbnailUrl
     if (not ok or code ~= 200) and is_transparent and item.pluginThumbnailUrl and item.thumbnailUrl and item.thumbnailUrl ~= fetch_url then
         ok, code = requestWithRedirects(item.thumbnailUrl, sink_fn)
-    end
-    -- Graceful fallback: If rb- thumbnail 404'd under thumbnails/rb/, try standard thumbnails/
-    if (not ok or code ~= 200) and tostring(item.id or ""):match("^rb%-") then
-        local alt_url = string.format("%s/thumbnails/%s.%s", BASE_IMAGE_URL, tostring(item.id), item.ext or "png")
-        if alt_url ~= fetch_url and alt_url ~= item.thumbnailUrl then
-            ok, code = requestWithRedirects(alt_url, sink_fn)
-        end
     end
 
     if ok and code == 200 then
@@ -933,12 +940,6 @@ function StorefrontScreensavers.fetchThumbnailAsync(item)
             local ok_req, code = requestWithRedirects(fetch_url, sink_fn)
             if (not ok_req or code ~= 200) and is_transparent and item.pluginThumbnailUrl and item.thumbnailUrl and item.thumbnailUrl ~= fetch_url then
                 ok_req, code = requestWithRedirects(item.thumbnailUrl, sink_fn)
-            end
-            if (not ok_req or code ~= 200) and tostring(item.id or ""):match("^rb%-") then
-                local alt_url = string.format("%s/thumbnails/%s.%s", BASE_IMAGE_URL, tostring(item.id), item.ext or "png")
-                if alt_url ~= fetch_url and alt_url ~= item.thumbnailUrl then
-                    ok_req, code = requestWithRedirects(alt_url, sink_fn)
-                end
             end
             if ok_req and code == 200 then
                 local raw_bytes = table.concat(img_data)
