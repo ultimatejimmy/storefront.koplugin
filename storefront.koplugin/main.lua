@@ -8535,7 +8535,9 @@ end
 local MAX_FEATURED_COLLECTION_CARDS = 3
 -- Upper bound on grid rows, to limit how many thumbnails one page loads
 local MAX_SCREENSAVER_GRID_ROWS = 5
-local COLLECTION_THUMB_URL = "https://raw.githubusercontent.com/ultimatejimmy/storefront-screensavers/main/images/collections/thumbnails/"
+-- Feeds since 2026-12 carry coverUrl; this is the fallback for older feeds.
+-- Downloads retry on GitHub if the CDN can't serve them (storefront_mirrors).
+local COLLECTION_THUMB_URL = require("storefront_mirrors").CDN_IMAGES .. "/collections/thumbnails/"
 
 -- Featured collections shown as cards before the featured screensavers.
 -- Only in the plain Featured view: no search, owner or category filter, no open
@@ -8585,7 +8587,8 @@ function Storefront:getFeaturedCollectionEntries(opts)
                 featured = true,
                 category = "Collection",
                 ext = "jpg",
-                thumbnailUrl = COLLECTION_THUMB_URL .. tostring(c.id) .. ".jpg",
+                thumbnailUrl = (type(c.coverUrl) == "string" and c.coverUrl ~= "") and c.coverUrl
+                    or (COLLECTION_THUMB_URL .. tostring(c.id) .. ".jpg"),
                 _normalized = true,
             }
             self._featured_col_entries[id] = entry

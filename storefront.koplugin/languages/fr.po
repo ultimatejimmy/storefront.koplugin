@@ -2593,6 +2593,10 @@ msgstr "Partager sur le cloud"
 msgid "Share via Cloud Shortcode…"
 msgstr "Partager via un code court cloud…"
 
+# en-hash: 373983cd752d3cb51dd6d5f235ea2bea
+msgid "Share your screensavers at:"
+msgstr "Partagez vos écrans de veille sur :"
+
 # en-hash: a6b81fd617c4f1b94f83049793cac3cd
 msgid "Show QR Code"
 msgstr "Afficher le QR code"
@@ -2776,6 +2780,10 @@ msgstr "Étirer l'image sur tout l'écran"
 # en-hash: a2af7968373489748ae4a88c961e5b4d
 msgid "Style: "
 msgstr "Style : "
+
+# en-hash: 7325cff6f2242547800514ad8720bbfe
+msgid "Submit your own"
+msgstr "Proposer les vôtres"
 
 # en-hash: b4dea082889b319864c2981cedfedb6b
 msgid "Submitting vote..."

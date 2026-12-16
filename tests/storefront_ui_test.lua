@@ -2147,16 +2147,16 @@ if ok_browser then
             title = "Nordic Cabin Sunset",
         }
         StorefrontScreensaversUI.normalizeItem(test_item_1)
-        check("normalizeItem derives fullUrl from id and ext", test_item_1.fullUrl, "https://raw.githubusercontent.com/ultimatejimmy/storefront-screensavers/main/images/nordic-cabin-sunset.png")
-        check("normalizeItem derives thumbnailUrl", test_item_1.thumbnailUrl, "https://raw.githubusercontent.com/ultimatejimmy/storefront-screensavers/main/images/thumbnails/nordic-cabin-sunset.png")
-        check("normalizeItem derives pluginThumbnailUrl", test_item_1.pluginThumbnailUrl, "https://raw.githubusercontent.com/ultimatejimmy/storefront-screensavers/main/images/thumbnails/plugin/nordic-cabin-sunset.png")
+        check("normalizeItem derives fullUrl from id and ext", test_item_1.fullUrl, "https://storefront-cdn.jimmypautz.com/images/nordic-cabin-sunset.png")
+        check("normalizeItem derives thumbnailUrl", test_item_1.thumbnailUrl, "https://storefront-cdn.jimmypautz.com/images/thumbnails/nordic-cabin-sunset.png")
+        check("normalizeItem derives pluginThumbnailUrl", test_item_1.pluginThumbnailUrl, "https://storefront-cdn.jimmypautz.com/images/thumbnails/plugin/nordic-cabin-sunset.png")
 
         local test_item_2 = {
             id = "misty-mountains",
             title = "Misty Mountains",
         }
         StorefrontScreensaversUI.normalizeItem(test_item_2)
-        check("normalizeItem defaults ext to jpg", test_item_2.fullUrl, "https://raw.githubusercontent.com/ultimatejimmy/storefront-screensavers/main/images/misty-mountains.jpg")
+        check("normalizeItem defaults ext to jpg", test_item_2.fullUrl, "https://storefront-cdn.jimmypautz.com/images/misty-mountains.jpg")
 
         -- 5. Test screensavers cache invalidation in MainStorefront
         MainStorefront.screensavers_cache = { { id = "dummy" } }

@@ -2593,6 +2593,10 @@ msgstr "分享至云端"
 msgid "Share via Cloud Shortcode…"
 msgstr "通过云端短代码分享…"
 
+# en-hash: 373983cd752d3cb51dd6d5f235ea2bea
+msgid "Share your screensavers at:"
+msgstr "在此分享你的屏保:"
+
 # en-hash: a6b81fd617c4f1b94f83049793cac3cd
 msgid "Show QR Code"
 msgstr "显示二维码"
@@ -2776,6 +2780,10 @@ msgstr "拉伸图片以铺满全屏"
 # en-hash: a2af7968373489748ae4a88c961e5b4d
 msgid "Style: "
 msgstr "样式： "
+
+# en-hash: 7325cff6f2242547800514ad8720bbfe
+msgid "Submit your own"
+msgstr "提交你的作品"
 
 # en-hash: b4dea082889b319864c2981cedfedb6b
 msgid "Submitting vote..."

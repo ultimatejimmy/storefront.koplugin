@@ -103,6 +103,12 @@ if StorefrontSettings:readSetting("catalog_url") ~= nil then
     CatalogClient.clearStoredEtag()
 end
 
+-- Screensaver catalogs: the Storefront CDN first, then GitHub Pages and raw GitHub
+-- (see storefront_mirrors). An unreachable CDN is skipped for a while.
+local Mirrors = require("storefront_mirrors")
+local CDN_SCREENSAVER_CATALOG_URL = Mirrors.CDN_BASE .. "/screensavers.unified.lite.json"
+local CDN_RB_CATALOG_URL = Mirrors.CDN_BASE .. "/readerbackdrop.lite.json"
+local CDN_COLLECTIONS_CATALOG_URL = Mirrors.CDN_BASE .. "/collections.lite.json"
 local DEFAULT_SCREENSAVER_CATALOG_URL = "https://ultimatejimmy.github.io/storefront-screensavers/screensavers.unified.lite.json"
 local FALLBACK_SCREENSAVER_CATALOG_URL = "https://raw.githubusercontent.com/ultimatejimmy/storefront-screensavers/main/screensavers.unified.lite.json"
 local LEGACY_SCREENSAVER_CATALOG_URL = "https://ultimatejimmy.github.io/storefront-screensavers/screensavers.lite.json"
@@ -268,7 +274,7 @@ end
 
 local FALLBACK_CATALOG_URL = "https://raw.githubusercontent.com/ultimatejimmy/storefront.koplugin/main/catalog.json"
 
-local function requestWithRedirects(target_url, sink_fn, extra_headers)
+local function requestOnceWithRedirects(target_url, sink_fn, extra_headers)
     local socketutil = require("socketutil")
     local current_url = target_url
     local max_redirects = 5
@@ -361,6 +367,17 @@ local function requestWithRedirects(target_url, sink_fn, extra_headers)
         end
     end
     return false, "too many redirects", nil
+end
+
+-- Skips the CDN while it is marked unreachable, and marks it so after a
+-- connection failure; every other URL is requested exactly as before.
+local function requestWithRedirects(target_url, sink_fn, extra_headers)
+    if Mirrors.isCdn(target_url) and not Mirrors.cdnAvailable() then
+        return false, 0, nil
+    end
+    local ok, code, headers = requestOnceWithRedirects(target_url, sink_fn, extra_headers)
+    if not ok then Mirrors.noteFailure(target_url, code) end
+    return ok, code, headers
 end
 
 --- Like saveEtag, for numbers: goes through the parent when in the subprocess.
@@ -645,6 +662,7 @@ end
 
 function CatalogClient.fetchScreensaverCatalogToFile(dest_path)
     local urls_to_try = {
+        CDN_SCREENSAVER_CATALOG_URL,
         DEFAULT_SCREENSAVER_CATALOG_URL,
         FALLBACK_SCREENSAVER_CATALOG_URL,
         LEGACY_SCREENSAVER_CATALOG_URL,
@@ -661,7 +679,7 @@ function CatalogClient.fetchScreensaverCatalogToFile(dest_path)
     local last_err = "No screensaver catalog URLs attempted"
     for _, target_url in ipairs(urls_to_try) do
         local extra_headers = nil
-        if etag and etag ~= "" and target_url == DEFAULT_SCREENSAVER_CATALOG_URL then
+        if etag and etag ~= "" and target_url == urls_to_try[1] then
             extra_headers = { ["If-None-Match"] = etag }
         end
 
@@ -715,6 +733,7 @@ end
 
 function CatalogClient.fetchReaderBackdropCatalogToFile(dest_path)
     local urls_to_try = {
+        CDN_RB_CATALOG_URL,
         DEFAULT_RB_CATALOG_URL,
         FALLBACK_RB_CATALOG_URL,
     }
@@ -730,7 +749,7 @@ function CatalogClient.fetchReaderBackdropCatalogToFile(dest_path)
     local last_err = "No ReaderBackdrop catalog URLs attempted"
     for _, target_url in ipairs(urls_to_try) do
         local extra_headers = nil
-        if etag and etag ~= "" and target_url == DEFAULT_RB_CATALOG_URL then
+        if etag and etag ~= "" and target_url == urls_to_try[1] then
             extra_headers = { ["If-None-Match"] = etag }
         end
 
@@ -784,6 +803,7 @@ end
 
 function CatalogClient.fetchCollectionsCatalogToFile(dest_path)
     local urls_to_try = {
+        CDN_COLLECTIONS_CATALOG_URL,
         DEFAULT_COLLECTIONS_CATALOG_URL,
         FALLBACK_COLLECTIONS_CATALOG_URL,
     }
@@ -799,7 +819,7 @@ function CatalogClient.fetchCollectionsCatalogToFile(dest_path)
     local last_err = "No collections catalog URLs attempted"
     for _, target_url in ipairs(urls_to_try) do
         local extra_headers = nil
-        if etag and etag ~= "" and target_url == DEFAULT_COLLECTIONS_CATALOG_URL then
+        if etag and etag ~= "" and target_url == urls_to_try[1] then
             extra_headers = { ["If-None-Match"] = etag }
         end
 
@@ -1037,8 +1057,9 @@ function CatalogClient.fetchFontPreviewsBundleToFile(dest_path)
 end
 
 function CatalogClient.fetchCollectionsCatalog(url_to_fetch)
-    local urls_to_try = {
-        url_to_fetch or DEFAULT_COLLECTIONS_CATALOG_URL,
+    local urls_to_try = url_to_fetch and { url_to_fetch, FALLBACK_COLLECTIONS_CATALOG_URL } or {
+        CDN_COLLECTIONS_CATALOG_URL,
+        DEFAULT_COLLECTIONS_CATALOG_URL,
         FALLBACK_COLLECTIONS_CATALOG_URL,
     }
     local final_cat_path = DataStorage:getDataDir() .. "/cache/storefront_collections_catalog.json"
@@ -1120,8 +1141,9 @@ end
 
 
 function CatalogClient.fetchScreensaverCatalog(url_to_fetch)
-    local urls_to_try = {
-        url_to_fetch or DEFAULT_SCREENSAVER_CATALOG_URL,
+    local urls_to_try = url_to_fetch and { url_to_fetch, FALLBACK_SCREENSAVER_CATALOG_URL } or {
+        CDN_SCREENSAVER_CATALOG_URL,
+        DEFAULT_SCREENSAVER_CATALOG_URL,
         FALLBACK_SCREENSAVER_CATALOG_URL,
     }
     local final_cat_path = DataStorage:getDataDir() .. "/cache/storefront_screensavers_catalog.json"

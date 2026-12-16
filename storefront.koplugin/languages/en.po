@@ -1946,6 +1946,9 @@ msgstr "Share Cloud"
 msgid "Share via Cloud Shortcode…"
 msgstr "Share via Cloud Shortcode…"
 
+msgid "Share your screensavers at:"
+msgstr "Share your screensavers at:"
+
 msgid "Show QR Code"
 msgstr "Show QR Code"
 
@@ -2083,6 +2086,9 @@ msgstr "Stretch image to fill entire screen"
 
 msgid "Style: "
 msgstr "Style: "
+
+msgid "Submit your own"
+msgstr "Submit your own"
 
 msgid "Submitting vote..."
 msgstr "Submitting vote..."

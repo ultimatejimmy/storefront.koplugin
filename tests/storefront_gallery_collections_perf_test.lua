@@ -55,12 +55,12 @@ local item_hosted = { id = "rb-a143886c", source = "ReaderBackdrop", ext = "png"
 StorefrontScreensavers.normalizeItem(item_hosted)
 assert_eq("Storefront-hosted rb-* uses png ext", item_hosted.ext, "png")
 assert_eq("Storefront-hosted rb-* routes to images/thumbnails/rb-a143886c.png",
-    item_hosted.thumbnailUrl, "https://raw.githubusercontent.com/ultimatejimmy/storefront-screensavers/main/images/thumbnails/rb-a143886c.png")
+    item_hosted.thumbnailUrl, "https://storefront-cdn.jimmypautz.com/images/thumbnails/rb-a143886c.png")
 
 local item_remote = { id = "rb-external", source = "ReaderBackdrop", fullUrl = "https://external.org/wallpaper.jpg" }
 StorefrontScreensavers.normalizeItem(item_remote)
 assert_eq("External ReaderBackdrop routes to images/thumbnails/rb/rb-external.jpg",
-    item_remote.thumbnailUrl, "https://raw.githubusercontent.com/ultimatejimmy/storefront-screensavers/main/images/thumbnails/rb/rb-external.jpg")
+    item_remote.thumbnailUrl, "https://storefront-cdn.jimmypautz.com/images/thumbnails/rb/rb-external.jpg")
 
 -- 5. Collections fetchCollections changed flag on not_modified
 local mock_net = {

@@ -2593,6 +2593,10 @@ msgstr "클라우드 공유"
 msgid "Share via Cloud Shortcode…"
 msgstr "클라우드 단축 코드로 공유…"
 
+# en-hash: 373983cd752d3cb51dd6d5f235ea2bea
+msgid "Share your screensavers at:"
+msgstr "화면 보호기 공유하기:"
+
 # en-hash: a6b81fd617c4f1b94f83049793cac3cd
 msgid "Show QR Code"
 msgstr "QR 코드 보기"
@@ -2776,6 +2780,10 @@ msgstr "화면 전체에 맞춰 이미지 늘리기"
 # en-hash: a2af7968373489748ae4a88c961e5b4d
 msgid "Style: "
 msgstr "스타일: "
+
+# en-hash: 7325cff6f2242547800514ad8720bbfe
+msgid "Submit your own"
+msgstr "직접 제출하기"
 
 # en-hash: b4dea082889b319864c2981cedfedb6b
 msgid "Submitting vote..."

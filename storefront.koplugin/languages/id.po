@@ -2593,6 +2593,10 @@ msgstr "Bagikan Cloud"
 msgid "Share via Cloud Shortcode…"
 msgstr "Bagikan via Kode Pendek Cloud…"
 
+# en-hash: 373983cd752d3cb51dd6d5f235ea2bea
+msgid "Share your screensavers at:"
+msgstr "Bagikan screensaver Anda di:"
+
 # en-hash: a6b81fd617c4f1b94f83049793cac3cd
 msgid "Show QR Code"
 msgstr "Tampilkan kode QR"
@@ -2776,6 +2780,10 @@ msgstr "Regangkan gambar ke layar penuh"
 # en-hash: a2af7968373489748ae4a88c961e5b4d
 msgid "Style: "
 msgstr "Gaya: "
+
+# en-hash: 7325cff6f2242547800514ad8720bbfe
+msgid "Submit your own"
+msgstr "Kirim milik Anda"
 
 # en-hash: b4dea082889b319864c2981cedfedb6b
 msgid "Submitting vote..."

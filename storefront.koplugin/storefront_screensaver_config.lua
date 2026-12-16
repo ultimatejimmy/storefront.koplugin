@@ -743,17 +743,43 @@ function StorefrontScreensaverConfig.show(Storefront, on_close_callback, initial
         })
 
         local StorefrontUtils = require("storefront_utils")
+        local bottom_gap = sc(10)
+        local half_w = math.floor((dialog_w - sc(20) - bottom_gap) / 2)
         local close_btn = StorefrontUtils.createButton{
             text = _("Close"),
             text_font_size = btn_font_size + 2,
             bold = true,
             bordersize = storefront_theme.border_btn or sc(1),
             radius = sc(4),
-            width = dialog_w - sc(20),
+            width = half_w,
             height = close_h,
             background = Blitbuffer.COLOR_WHITE,
             text_font_color = Blitbuffer.COLOR_BLACK,
             callback = closeConfig,
+        }
+        -- Invite people to share their own art: the QR code opens the submit page on a phone.
+        local submit_btn = StorefrontUtils.createButton{
+            text = _("Submit your own"),
+            text_font_size = btn_font_size + 2,
+            bordersize = storefront_theme.border_btn or sc(1),
+            radius = sc(4),
+            width = half_w,
+            height = close_h,
+            background = Blitbuffer.COLOR_WHITE,
+            text_font_color = Blitbuffer.COLOR_BLACK,
+            callback = function()
+                local submit_url = require("storefront_mirrors").SUBMIT_URL
+                local screen = Device.screen
+                local size = math.floor(math.min(screen:getWidth(), screen:getHeight()) * 0.8)
+                local ok_qr, QRMessage = pcall(require, "ui/widget/qrmessage")
+                if ok_qr and QRMessage then
+                    UIManager:show(QRMessage:new{ text = submit_url, width = size, height = size })
+                else
+                    UIManager:show(require("ui/widget/infomessage"):new{
+                        text = _("Share your screensavers at:") .. "\n" .. submit_url,
+                    })
+                end
+            end,
         }
         local orig_close_focus = close_btn.onFocus
         close_btn.onFocus = function(self)
@@ -767,6 +793,18 @@ function StorefrontScreensaverConfig.show(Storefront, on_close_callback, initial
             UIManager:setDirty(self.show_parent or self, "fast")
             return true
         end
+        local orig_submit_focus = submit_btn.onFocus
+        submit_btn.onFocus = function(self)
+            if orig_submit_focus then orig_submit_focus(self) elseif self.frame then self.frame.invert = true end
+            UIManager:setDirty(self.show_parent or self, "fast")
+            return true
+        end
+        local orig_submit_unfocus = submit_btn.onUnfocus
+        submit_btn.onUnfocus = function(self)
+            if orig_submit_unfocus then orig_submit_unfocus(self) elseif self.frame then self.frame.invert = false end
+            UIManager:setDirty(self.show_parent or self, "fast")
+            return true
+        end
 
         table.insert(content_vg, FrameContainer:new{
             padding = sc(3),
@@ -774,7 +812,11 @@ function StorefrontScreensaverConfig.show(Storefront, on_close_callback, initial
             width = dialog_w - sc(4),
             CenterContainer:new{
                 dimen = Geom:new{ w = dialog_w - sc(20), h = close_h },
-                close_btn,
+                HorizontalGroup:new{
+                    submit_btn,
+                    HorizontalSpan:new{ width = bottom_gap },
+                    close_btn,
+                },
             }
         })
 
@@ -788,7 +830,7 @@ function StorefrontScreensaverConfig.show(Storefront, on_close_callback, initial
             content_vg,
         }
 
-        table.insert(layout, { close_btn })
+        table.insert(layout, { submit_btn, close_btn })
 
         local Device = require("device")
         local Input = Device and Device.input

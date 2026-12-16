@@ -2593,6 +2593,10 @@ msgstr "Delen via cloud"
 msgid "Share via Cloud Shortcode…"
 msgstr "Delen via korte cloudcode…"
 
+# en-hash: 373983cd752d3cb51dd6d5f235ea2bea
+msgid "Share your screensavers at:"
+msgstr "Deel je schermbeveiligingen op:"
+
 # en-hash: a6b81fd617c4f1b94f83049793cac3cd
 msgid "Show QR Code"
 msgstr "QR-code tonen"
@@ -2776,6 +2780,10 @@ msgstr "Afbeelding schermvullend uitrekken"
 # en-hash: a2af7968373489748ae4a88c961e5b4d
 msgid "Style: "
 msgstr "Stijl: "
+
+# en-hash: 7325cff6f2242547800514ad8720bbfe
+msgid "Submit your own"
+msgstr "Zelf insturen"
 
 # en-hash: b4dea082889b319864c2981cedfedb6b
 msgid "Submitting vote..."

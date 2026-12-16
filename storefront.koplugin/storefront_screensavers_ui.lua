@@ -9,10 +9,13 @@ local ok_log, StorefrontLogger = pcall(require, "storefront_logger")
 if not ok_log then StorefrontLogger = nil end
 
 local StorefrontScreensavers = {}
+local Mirrors = require("storefront_mirrors")
 
 local DEFAULT_SCREENSAVER_CATALOG_URL = "https://ultimatejimmy.github.io/storefront-screensavers/screensavers.unified.lite.json"
 
+-- The CDN first; requests on it fall back to GitHub automatically (storefront_mirrors).
 local CATALOG_URL_CANDIDATES = {
+    Mirrors.CDN_BASE .. "/screensavers.unified.lite.json",
     "https://ultimatejimmy.github.io/storefront-screensavers/screensavers.unified.lite.json",
     "https://raw.githubusercontent.com/ultimatejimmy/storefront-screensavers/main/screensavers.unified.lite.json",
     "https://ultimatejimmy.github.io/storefront-screensavers/screensavers.lite.json",
@@ -22,13 +25,15 @@ local CATALOG_URL_CANDIDATES = {
 }
 
 local READERBACKDROP_CATALOG_URL_CANDIDATES = {
+    Mirrors.CDN_BASE .. "/readerbackdrop.lite.json",
     "https://raw.githubusercontent.com/ultimatejimmy/storefront-screensavers/main/readerbackdrop.lite.json",
     "https://ultimatejimmy.github.io/storefront-screensavers/readerbackdrop.lite.json",
     "https://raw.githubusercontent.com/ultimatejimmy/storefront-screensavers/main/readerbackdrop.json",
     "https://ultimatejimmy.github.io/storefront-screensavers/readerbackdrop.json",
 }
 
-local BASE_IMAGE_URL = "https://raw.githubusercontent.com/ultimatejimmy/storefront-screensavers/main/images"
+-- Images are addressed on the CDN; a failed download retries on raw GitHub.
+local BASE_IMAGE_URL = Mirrors.CDN_IMAGES
 
 function StorefrontScreensavers.normalizeItem(item)
     if not item or type(item) ~= "table" then return item end
@@ -38,7 +43,7 @@ function StorefrontScreensavers.normalizeItem(item)
     if not item.source or item.source == "" then
         item.source = id_str:find("^rb%-") and "ReaderBackdrop" or "Storefront"
     end
-    local is_external_rb = (item.source == "ReaderBackdrop" and item.fullUrl and tostring(item.fullUrl):find("^https?://") ~= nil and not tostring(item.fullUrl):find("storefront%-screensavers"))
+    local is_external_rb = (item.source == "ReaderBackdrop" and item.fullUrl and tostring(item.fullUrl):find("^https?://") ~= nil and not tostring(item.fullUrl):find("storefront%-screensavers") and not Mirrors.split(tostring(item.fullUrl)))
     local is_remote = is_external_rb or (item.fullUrl and tostring(item.fullUrl):find("^https?://") ~= nil)
     local ext = item.ext
     if not ext or ext == "" then
@@ -95,12 +100,13 @@ local function getHttpModule(url)
     return require("socket.http")
 end
 
-local function requestWithRedirects(target_url, sink_fn, extra_headers)
+local function requestOnceWithRedirects(target_url, sink_fn, extra_headers)
     local ok_su, socketutil = pcall(require, "socketutil")
     local ltn12 = require("ltn12")
     local current_url = target_url
     local max_redirects = 5
     local redirect_count = 0
+    local last_code = 0
 
     while redirect_count < max_redirects do
         local is_https = current_url:match("^https://") ~= nil
@@ -165,10 +171,22 @@ local function requestWithRedirects(target_url, sink_fn, extra_headers)
                 break
             end
         else
+            -- Keep the HTTP status (0 when the connection itself failed) so the
+            -- mirror logic can tell a missing file from an unreachable host.
+            last_code = ok_req and code or 0
             break
         end
     end
-    return false, 0, nil
+    return false, last_code, nil
+end
+
+-- Tries the CDN and GitHub copies of our own files in turn (see storefront_mirrors);
+-- other URLs are requested once, as before.
+local function requestWithRedirects(target_url, sink_fn, extra_headers)
+    local ok, code, headers = Mirrors.request(target_url, function(url)
+        return requestOnceWithRedirects(url, sink_fn, extra_headers)
+    end)
+    return ok, code, headers
 end
 
 local cached_catalog_mem = nil
@@ -565,12 +583,18 @@ function StorefrontScreensavers.fetchCollectionCover(col, callback)
         end
     end
 
-    local urls_to_try = {
+    local urls_to_try = {}
+    if type(col.coverUrl) == "string" and col.coverUrl ~= "" then
+        table.insert(urls_to_try, col.coverUrl)
+    end
+    for _, u in ipairs({
         "https://raw.githubusercontent.com/ultimatejimmy/storefront-screensavers/main/images/collections/thumbnails/" .. tostring(col.id) .. ".jpg",
         "https://ultimatejimmy.github.io/storefront-screensavers/images/collections/thumbnails/" .. tostring(col.id) .. ".jpg",
         "https://raw.githubusercontent.com/ultimatejimmy/storefront-screensavers/main/images/collections/" .. tostring(col.id) .. ".jpg",
         "https://ultimatejimmy.github.io/storefront-screensavers/images/collections/" .. tostring(col.id) .. ".jpg",
-    }
+    }) do
+        table.insert(urls_to_try, u)
+    end
 
     local ltn12 = require("ltn12")
     for _, target_url in ipairs(urls_to_try) do
@@ -761,7 +785,7 @@ function StorefrontScreensavers.getThumbnailPath(item)
     end
     local cache_dir = DataStorage:getDataDir() .. "/cache/storefront_thumbs"
     local id_str = tostring(item.id or "")
-    local is_external_rb = (item.source == "ReaderBackdrop" and item.fullUrl and tostring(item.fullUrl):find("^https?://") ~= nil and not tostring(item.fullUrl):find("storefront%-screensavers"))
+    local is_external_rb = (item.source == "ReaderBackdrop" and item.fullUrl and tostring(item.fullUrl):find("^https?://") ~= nil and not tostring(item.fullUrl):find("storefront%-screensavers") and not Mirrors.split(tostring(item.fullUrl)))
     if is_external_rb then
         return cache_dir .. "/" .. id_str .. ".jpg", false
     end

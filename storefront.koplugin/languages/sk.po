@@ -2593,6 +2593,10 @@ msgstr "Zdieľať cez cloud"
 msgid "Share via Cloud Shortcode…"
 msgstr "Zdieľať cez cloudový kód…"
 
+# en-hash: 373983cd752d3cb51dd6d5f235ea2bea
+msgid "Share your screensavers at:"
+msgstr "Zdieľajte svoje šetriče obrazovky na:"
+
 # en-hash: a6b81fd617c4f1b94f83049793cac3cd
 msgid "Show QR Code"
 msgstr "Zobraziť QR kód"
@@ -2776,6 +2780,10 @@ msgstr "Roztiahnuť obrázok na celú obrazovku"
 # en-hash: a2af7968373489748ae4a88c961e5b4d
 msgid "Style: "
 msgstr "Rez: "
+
+# en-hash: 7325cff6f2242547800514ad8720bbfe
+msgid "Submit your own"
+msgstr "Pridať vlastné"
 
 # en-hash: b4dea082889b319864c2981cedfedb6b
 msgid "Submitting vote..."
