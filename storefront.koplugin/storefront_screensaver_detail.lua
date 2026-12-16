@@ -266,6 +266,39 @@ function StorefrontScreensaverDetail:init()
     end
     local meta_label = HorizontalGroup:new(meta_items)
 
+    -- Credit link for ReaderBackdrop images (their terms ask for a link to the
+    -- image's page). E-readers cannot open links, so tapping shows a QR code.
+    local source_widget = nil
+    local ok_ssui, SSUI = pcall(require, "storefront_screensavers_ui")
+    local source_url = ok_ssui and SSUI and SSUI.getSourcePageUrl and SSUI.getSourcePageUrl(item)
+    if source_url then
+        local source_label = TextWidget:new{
+            text      = source_url:gsub("^https://", ""),
+            face      = Font:getFace("cfont", 14),
+            fgcolor   = Blitbuffer.COLOR_DARK_GRAY,
+            max_width = sw - sc(24),
+        }
+        source_widget = InputContainer:new{ source_label }
+        source_widget.ges_events = {
+            SfssSourceTap = {
+                GestureRange:new{
+                    ges   = "tap",
+                    range = function()
+                        local d = source_widget.dimen or source_label:getSize()
+                        return Geom:new{ x = d.x or 0, y = d.y or 0, w = d.w or 0, h = d.h or 0 }
+                    end,
+                },
+            },
+        }
+        function source_widget:onSfssSourceTap()
+            local ok_qr, QRMessage = pcall(require, "ui/widget/qrmessage")
+            if ok_qr and QRMessage then
+                UIManager:show(QRMessage:new{ text = source_url, width = math.min(sw, sh) - sc(80) })
+            end
+            return true
+        end
+    end
+
     -- -----------------------------------------------------------------------
     -- 4. Description (optional freeform text only)
     -- -----------------------------------------------------------------------
@@ -618,6 +651,7 @@ function StorefrontScreensaverDetail:init()
                    + title_label:getSize().h
                    + sc(4)
                    + meta_label:getSize().h
+                   + (source_widget and (sc(4) + source_widget[1]:getSize().h) or 0)
                    + (desc_label and (sc(12) + desc_label:getSize().h) or 0)
                    + sc(16)
                    + btn_h
@@ -733,6 +767,16 @@ function StorefrontScreensaverDetail:init()
     if desc_label then
         table.insert(content_items, 5, VerticalSpan:new{ width = sc(8) })
         table.insert(content_items, 6, desc_label)
+    end
+    if source_widget then
+        -- directly under the meta line (author · category)
+        for idx, w in ipairs(content_items) do
+            if w == meta_label then
+                table.insert(content_items, idx + 1, VerticalSpan:new{ width = sc(4) })
+                table.insert(content_items, idx + 2, source_widget)
+                break
+            end
+        end
     end
     local content_group = VerticalGroup:new(content_items)
 

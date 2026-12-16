@@ -601,6 +601,33 @@ check("600x800: 3 columns", s_cols, 3)
 check("600x800: image box unchanged", s_iw .. "x" .. s_ih, "175x226")
 Dev.screen = real_screen
 
+-- Test 23: ReaderBackdrop images use only ReaderBackdrop's own thumbnails
+-- (their terms forbid hosting copies) and link to their page for credit
+do
+    local SSUI = require("storefront_screensavers_ui")
+    local function rb(extra)
+        local t = { id = "rb-65rg8sm397daj4b", title = "Banjo", source = "ReaderBackdrop",
+                    fullUrl = "https://utfs.io/f/full-key" }
+        for k, v in pairs(extra or {}) do t[k] = v end
+        return SSUI.normalizeItem(t)
+    end
+    local with_thumb = rb({ thumbnailUrl = "https://utfs.io/f/thumb-key" })
+    check("RB: real thumbnail kept", with_thumb.thumbnailUrl, "https://utfs.io/f/thumb-key")
+    check("RB: no hosted thumbnail invented", rb().thumbnailUrl, nil)
+    check("RB: no hosted plugin thumbnail invented", rb().pluginThumbnailUrl, nil)
+    check("RB: full image as thumbnail is treated as none",
+        rb({ thumbnailUrl = "https://utfs.io/f/full-key" }).thumbnailUrl, nil)
+    check("RB: page link built from id", SSUI.getSourcePageUrl(rb()),
+        "https://readerbackdrop.com/backgrounds/65rg8sm397daj4b")
+    check("RB: page link from feed wins", SSUI.getSourcePageUrl(rb({ pageUrl = "https://readerbackdrop.com/backgrounds/x" })),
+        "https://readerbackdrop.com/backgrounds/x")
+    check("Own screensaver: no ReaderBackdrop link",
+        SSUI.getSourcePageUrl(SSUI.normalizeItem({ id = "foggy-forest-pines", title = "Foggy" })), nil)
+    local own = SSUI.normalizeItem({ id = "foggy-forest-pines-2", title = "Foggy" })
+    check("Own screensaver: still uses our thumbnail",
+        own.thumbnailUrl, "https://raw.githubusercontent.com/ultimatejimmy/storefront-screensavers/main/images/thumbnails/foggy-forest-pines-2.jpg")
+end
+
 if failures > 0 then
     print(string.format("\nFAILED: %d errors", failures))
     os.exit(1)
