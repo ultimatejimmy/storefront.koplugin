@@ -769,6 +769,12 @@ function StorefrontScreensaverConfig.show(Storefront, on_close_callback, initial
             text_font_color = Blitbuffer.COLOR_BLACK,
             callback = function()
                 local submit_url = require("storefront_mirrors").SUBMIT_URL
+                -- Android and desktop open it in the default browser, like the
+                -- ReaderBackdrop credit link; Kindle and Kobo show a QR code to scan.
+                if Device.canOpenLink and Device:canOpenLink() then
+                    Device:openLink(submit_url)
+                    return
+                end
                 local screen = Device.screen
                 local size = math.floor(math.min(screen:getWidth(), screen:getHeight()) * 0.8)
                 local ok_qr, QRMessage = pcall(require, "ui/widget/qrmessage")
