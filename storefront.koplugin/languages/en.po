@@ -566,6 +566,9 @@ msgstr "Curated by %s · %d wallpapers"
 msgid "Custom folder"
 msgstr "Custom folder"
 
+msgid "Cyrillic"
+msgstr "Cyrillic"
+
 msgid "Daily"
 msgstr "Daily"
 
@@ -619,6 +622,9 @@ msgstr "Deleted %d cached README file(s); %d failed."
 
 msgid "Deleted '%s'."
 msgstr "Deleted '%s'."
+
+msgid "Devanagari"
+msgstr "Devanagari"
 
 msgid "Direct GitHub API (deprecated)"
 msgstr "Direct GitHub API (deprecated)"
@@ -953,6 +959,9 @@ msgstr "Free up storage space on your device. Cached items are re-downloaded aut
 msgid "Frequency"
 msgstr "Frequency"
 
+msgid "Full family"
+msgstr "Full family"
+
 msgid "GitHub API"
 msgstr "GitHub API"
 
@@ -980,8 +989,17 @@ msgstr "Go"
 msgid "Go to page"
 msgstr "Go to page"
 
+msgid "Greek"
+msgstr "Greek"
+
 msgid "HTTP error"
 msgstr "HTTP error"
+
+msgid "Has bold"
+msgstr "Has bold"
+
+msgid "Has italic"
+msgstr "Has italic"
 
 msgid "Hourly"
 msgstr "Hourly"
@@ -1127,6 +1145,9 @@ msgstr "Items per page: %d"
 msgid "Keep for Now"
 msgstr "Keep for Now"
 
+msgid "Language"
+msgstr "Language"
+
 msgid "Last Updated (Newest)"
 msgstr "Last Updated (Newest)"
 
@@ -1147,6 +1168,9 @@ msgstr "Latest Release"
 
 msgid "Latest release"
 msgstr "Latest release"
+
+msgid "Latin Extended"
+msgstr "Latin Extended"
 
 msgid "License: %s"
 msgstr "License: %s"
@@ -2087,6 +2111,9 @@ msgstr "Stretch image to fill entire screen"
 msgid "Style: "
 msgstr "Style: "
 
+msgid "Styles included"
+msgstr "Styles included"
+
 msgid "Submit your own"
 msgstr "Submit your own"
 
@@ -2335,6 +2362,9 @@ msgstr "Versions: Latest Releases (Recommended)"
 
 msgid "Versions: Pin Current Installed Versions"
 msgstr "Versions: Pin Current Installed Versions"
+
+msgid "Vietnamese"
+msgstr "Vietnamese"
 
 msgid "View QR Code"
 msgstr "View QR Code"

@@ -711,6 +711,48 @@ function StorefrontFilterDialog.showCatalogFilter(arg1, arg2)
                 state.font_category = next_cat
                 refresh()
             end))
+
+            -- Language support and included styles come from the fonts catalog
+            -- (computed from each font's files), so they never need hand-tagging.
+            local function cycling_row(title, presets, labels, key)
+                local cur = state[key] or "all"
+                local widget = TextWidget:new{
+                    text = labels[cur] or cur,
+                    face = Font:getFace("cfont", subtext_font_size),
+                    fgcolor = storefront_theme.color_label_dim,
+                }
+                table.insert(content_vg, create_setting_row(title, widget, function()
+                    local nxt = presets[1]
+                    for idx, v in ipairs(presets) do
+                        if cur == v then
+                            nxt = presets[(idx % #presets) + 1]
+                            break
+                        end
+                    end
+                    state[key] = nxt
+                    refresh()
+                end))
+            end
+            cycling_row(_("Language"),
+                { "all", "cyrillic", "greek", "vietnamese", "latin-ext", "devanagari" },
+                {
+                    all = _("Any"),
+                    cyrillic = _("Cyrillic"),
+                    greek = _("Greek"),
+                    vietnamese = _("Vietnamese"),
+                    ["latin-ext"] = _("Latin Extended"),
+                    devanagari = _("Devanagari"),
+                },
+                "font_script")
+            cycling_row(_("Styles included"),
+                { "all", "italic", "bold", "full" },
+                {
+                    all = _("Any"),
+                    italic = _("Has italic"),
+                    bold = _("Has bold"),
+                    full = _("Full family"),
+                },
+                "font_styles")
         end
 
         -- Min. stars row (presets: 0 -> 10 -> 50 -> 100 -> 500 -> 1000 -> 0)
@@ -764,6 +806,8 @@ function StorefrontFilterDialog.showCatalogFilter(arg1, arg2)
             state.search_text = ""
             state.owner = ""
             state.font_category = "all"
+            state.font_script = "all"
+            state.font_styles = "all"
             state.min_stars = 0
             state.sort_mode = (state.tab == "Fonts" or state.kind == "font") and "downloads_desc" or "stars_desc"
             state.page = 1

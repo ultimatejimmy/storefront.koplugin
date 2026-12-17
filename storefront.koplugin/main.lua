@@ -6511,6 +6511,8 @@ function Storefront:loadBrowserStateFromSettings()
         search_text = decoded.search_text or "",
         owner = decoded.owner or "",
         font_category = decoded.font_category or "all",
+        font_script = decoded.font_script or "all",
+        font_styles = decoded.font_styles or "all",
         min_stars = tonumber(decoded.min_stars) or 0,
         page = math.max(1, tonumber(decoded.page) or 1),
         scroll_offset = normalizeScrollOffset(decoded.scroll_offset),
@@ -6533,6 +6535,8 @@ function Storefront:saveBrowserState(skip_flush)
         search_text = self.browser_state.search_text or "",
         owner = self.browser_state.owner or "",
         font_category = self.browser_state.font_category or "all",
+        font_script = self.browser_state.font_script or "all",
+        font_styles = self.browser_state.font_styles or "all",
         min_stars = tonumber(self.browser_state.min_stars) or 0,
         page = math.max(1, tonumber(self.browser_state.page) or 1),
         scroll_offset = normalizeScrollOffset(self.browser_state.scroll_offset),
@@ -6564,6 +6568,8 @@ function Storefront:ensureBrowserState()
             search_text = "",
             owner = "",
             font_category = "all",
+            font_script = "all",
+            font_styles = "all",
             min_stars = 0,
             page = 1,
             scroll_offset = nil,
@@ -6591,6 +6597,12 @@ function Storefront:ensureBrowserState()
     end
     if type(self.browser_state.font_category) ~= "string" then
         self.browser_state.font_category = "all"
+    end
+    if type(self.browser_state.font_script) ~= "string" then
+        self.browser_state.font_script = "all"
+    end
+    if type(self.browser_state.font_styles) ~= "string" then
+        self.browser_state.font_styles = "all"
     end
     self.browser_state.min_stars = tonumber(self.browser_state.min_stars) or 0
     self.browser_state.page = math.max(1, tonumber(self.browser_state.page) or 1)
@@ -6644,6 +6656,23 @@ function Storefront:getOwners(kind)
     return owners
 end
 
+-- A font's `scripts` / `styles` lists come from the fonts catalog. Records cached
+-- before those fields existed keep the raw entry in `data`, and may have neither.
+local function fontListHas(repo, field, value)
+    local list = repo[field] or (repo.data and repo.data[field])
+    if type(list) ~= "table" then
+        return false
+    end
+    for _, v in ipairs(list) do
+        if v == value then
+            return true
+        end
+    end
+    return false
+end
+
+local FULL_FAMILY_STYLES = { "regular", "bold", "italic", "bolditalic" }
+
 function Storefront:matchesGeneralFilters(repo, filters)
     filters = filters or self.browser_state or {}
 
@@ -6670,6 +6699,26 @@ function Storefront:matchesGeneralFilters(repo, filters)
     if font_cat_filter ~= "" and font_cat_filter ~= "all" then
         local repo_cat = normalizedLower(repo.category or "")
         if repo_cat ~= font_cat_filter then
+            return false
+        end
+    end
+
+    local font_script_filter = normalizedLower(filters.font_script or "")
+    if font_script_filter ~= "" and font_script_filter ~= "all" then
+        if not fontListHas(repo, "scripts", font_script_filter) then
+            return false
+        end
+    end
+
+    local font_styles_filter = normalizedLower(filters.font_styles or "")
+    if font_styles_filter == "full" then
+        for _, style in ipairs(FULL_FAMILY_STYLES) do
+            if not fontListHas(repo, "styles", style) then
+                return false
+            end
+        end
+    elseif font_styles_filter ~= "" and font_styles_filter ~= "all" then
+        if not fontListHas(repo, "styles", font_styles_filter) then
             return false
         end
     end
@@ -6706,10 +6755,11 @@ function Storefront:getFilteredDescriptors(kind)
     local rf_key = rf and (rf.kind .. "_" .. (rf.matches_count or 0)) or ""
     local fetched = Cache.getLastFetched and Cache.getLastFetched(kind) or 0
     local gen = InstallStore.getGeneration and InstallStore.getGeneration() or 0
-    local cache_key = string.format("%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s",
+    local cache_key = string.format("%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s",
         tostring(kind), tostring(search), tostring(self.browser_state.search_in_readme),
         tostring(self.browser_state.min_stars), tostring(self.browser_state.owner),
         tostring(self.browser_state.font_category),
+        tostring(self.browser_state.font_script), tostring(self.browser_state.font_styles),
         tostring(self.browser_state.sort_mode),
         tostring(self.browser_state.include_zero_star_forks), rf_key, tostring(fetched), tostring(gen))
         
@@ -8083,9 +8133,11 @@ function Storefront:hasActiveFilters(tab)
         local ow = util.trim(self.browser_state.owner or "")
         local ms = tonumber(self.browser_state.min_stars) or 0
         local fc = self.browser_state.font_category or "all"
+        local fscript = self.browser_state.font_script or "all"
+        local fstyles = self.browser_state.font_styles or "all"
         local default_sm = (tab == "Fonts") and "downloads_desc" or "stars_desc"
         local sm = self.browser_state.sort_mode or default_sm
-        return st ~= "" or ow ~= "" or ms > 0 or (tab == "Fonts" and fc ~= "all") or sm ~= default_sm
+        return st ~= "" or ow ~= "" or ms > 0 or (tab == "Fonts" and (fc ~= "all" or fscript ~= "all" or fstyles ~= "all")) or sm ~= default_sm
     end
 end
 
@@ -8109,6 +8161,8 @@ function Storefront:clearSearchAndFilters()
     self.browser_state.owner = ""
     self.browser_state.min_stars = 0
     self.browser_state.font_category = "all"
+    self.browser_state.font_script = "all"
+    self.browser_state.font_styles = "all"
     local tab = self.browser_state.tab or "Plugins"
     self.browser_state.sort_mode = (tab == "Fonts") and "downloads_desc" or "stars_desc"
     self.browser_state.screensaver_category = ""
@@ -9381,6 +9435,12 @@ function Storefront:buildBrowserEntries(available_list_height, available_list_wi
         if kind == "font" and self.browser_state.font_category and self.browser_state.font_category ~= "all" then
             table.insert(active_summary_parts, "style: " .. self.browser_state.font_category)
         end
+        if kind == "font" and self.browser_state.font_script and self.browser_state.font_script ~= "all" then
+            table.insert(active_summary_parts, "language: " .. self.browser_state.font_script)
+        end
+        if kind == "font" and self.browser_state.font_styles and self.browser_state.font_styles ~= "all" then
+            table.insert(active_summary_parts, "styles: " .. self.browser_state.font_styles)
+        end
         if #active_summary_parts > 0 then
             empty_text = empty_text .. "\n(" .. table.concat(active_summary_parts, ", ") .. ")"
         end
@@ -9402,12 +9462,14 @@ function Storefront:buildBrowserEntries(available_list_height, available_list_wi
     else
         local gen = InstallStore.getGeneration and InstallStore.getGeneration() or 0
         local fetched = Cache.getLastFetched and Cache.getLastFetched(kind) or 0
-        local items_cache_key = string.format("%s|%d|%d|%s|%s|%s|%s|%s|%d|%d",
+        local items_cache_key = string.format("%s|%d|%d|%s|%s|%s|%s|%s|%s|%s|%d|%d",
             kind, total, display_total,
             tostring(self.browser_state.search_text or ""),
             tostring(self.browser_state.owner or ""),
             tostring(self.browser_state.min_stars or 0),
             tostring(self.browser_state.font_category or ""),
+            tostring(self.browser_state.font_script or ""),
+            tostring(self.browser_state.font_styles or ""),
             tostring(self.browser_state.sort_mode or ""),
             gen, fetched
         )
@@ -9592,6 +9654,20 @@ function Storefront:buildBrowserToolbar(current_tab)
             table.insert(toolbar_buttons, {
                 id = "font_style",
                 text = _("Style: ") .. self.browser_state.font_category:lower(),
+                callback = function() self:showCatalogFilter() end
+            })
+        end
+        if current_tab == "Fonts" and self.browser_state.font_script and self.browser_state.font_script ~= "all" then
+            table.insert(toolbar_buttons, {
+                id = "font_script",
+                text = self.browser_state.font_script,
+                callback = function() self:showCatalogFilter() end
+            })
+        end
+        if current_tab == "Fonts" and self.browser_state.font_styles and self.browser_state.font_styles ~= "all" then
+            table.insert(toolbar_buttons, {
+                id = "font_styles",
+                text = self.browser_state.font_styles,
                 callback = function() self:showCatalogFilter() end
             })
         end

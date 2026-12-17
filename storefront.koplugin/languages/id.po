@@ -753,6 +753,10 @@ msgstr "Dikurasi oleh %s · %d latar belakang"
 msgid "Custom folder"
 msgstr "Folder kustom"
 
+# en-hash: 4baf319143e8257bc8f7061e54525078
+msgid "Cyrillic"
+msgstr "Sirilik"
+
 # en-hash: c512b685438f41daa7386329a3b8f8d3
 msgid "Daily"
 msgstr "Harian"
@@ -824,6 +828,10 @@ msgstr "Berhasil menghapus %d berkas README tersimpan; %d gagal."
 # en-hash: 7c0668416ca1af5823373e21618402ee
 msgid "Deleted '%s'."
 msgstr "'%s' dihapus."
+
+# en-hash: 422ec5866bde0fc5eaf69b3651080bd9
+msgid "Devanagari"
+msgstr "Devanagari"
 
 # en-hash: f054e6d3a522b6189fb17855c75eb2fd
 msgid "Direct GitHub API (deprecated)"
@@ -1269,6 +1277,10 @@ msgstr "Bebaskan ruang penyimpanan perangkat. Item cache akan diunduh ulang seca
 msgid "Frequency"
 msgstr "Frekuensi"
 
+# en-hash: f46db51c4edb4e25baddeca111857680
+msgid "Full family"
+msgstr "Keluarga lengkap"
+
 # en-hash: e9fd06db4a5d0a2af753acbef92bdb6b
 msgid "GitHub API"
 msgstr "API GitHub"
@@ -1305,9 +1317,21 @@ msgstr "Buka"
 msgid "Go to page"
 msgstr "Buka halaman"
 
+# en-hash: 0aafa497807d5ac9b509656bd13b5283
+msgid "Greek"
+msgstr "Yunani"
+
 # en-hash: 1f651ab3d2499f9ec45d86440334683e
 msgid "HTTP error"
 msgstr "Kesalahan HTTP"
+
+# en-hash: 79e36bd7546615c24ddffd1e4591b90b
+msgid "Has bold"
+msgstr "Ada tebal"
+
+# en-hash: 8481edfa0c48bf60cee0008ed0be6c27
+msgid "Has italic"
+msgstr "Ada miring"
 
 # en-hash: 769cb50c95fd3a43c659aa73aba99e5b
 msgid "Hourly"
@@ -1501,6 +1525,10 @@ msgstr "Item per halaman: %d"
 msgid "Keep for Now"
 msgstr "Biarkan dulu"
 
+# en-hash: 4994a8ffeba4ac3140beb89e8d41f174
+msgid "Language"
+msgstr "Bahasa"
+
 # en-hash: 6ae8e1a8a7c0ed909275ac9b2f85ab55
 msgid "Last Updated (Newest)"
 msgstr "Terbaru"
@@ -1528,6 +1556,10 @@ msgstr "Rilis Terbaru"
 # en-hash: 54f8757b0a086614ea6588643252100b
 msgid "Latest release"
 msgstr "Rilis terbaru"
+
+# en-hash: d52b59206d406f5cd2e17e107538a05f
+msgid "Latin Extended"
+msgstr "Latin Diperluas"
 
 # en-hash: b0f881a2804462c73885763e90ca06b9
 msgid "License: %s"
@@ -2781,6 +2813,10 @@ msgstr "Regangkan gambar ke layar penuh"
 msgid "Style: "
 msgstr "Gaya: "
 
+# en-hash: 9645dc2fadefe77b7b72bd9b5d54282c
+msgid "Styles included"
+msgstr "Gaya disertakan"
+
 # en-hash: 7325cff6f2242547800514ad8720bbfe
 msgid "Submit your own"
 msgstr "Kirim milik Anda"
@@ -3112,6 +3148,10 @@ msgstr "Versi: Rilis Terbaru (Disarankan)"
 # en-hash: b245c3afd3df53d2fed9533070c7aa16
 msgid "Versions: Pin Current Installed Versions"
 msgstr "Versi: Sematkan Versi Terpasang Saat Ini"
+
+# en-hash: 7b80fae85640c16cdb0261bef0c27636
+msgid "Vietnamese"
+msgstr "Vietnam"
 
 # en-hash: 2a1b83911694eadd9705b7faf25b4db0
 msgid "View QR Code"

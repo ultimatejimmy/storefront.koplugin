@@ -753,6 +753,10 @@ msgstr "由 %s 精选 · %d 张壁纸"
 msgid "Custom folder"
 msgstr "自定义文件夹"
 
+# en-hash: 4baf319143e8257bc8f7061e54525078
+msgid "Cyrillic"
+msgstr "西里尔文"
+
 # en-hash: c512b685438f41daa7386329a3b8f8d3
 msgid "Daily"
 msgstr "每日"
@@ -824,6 +828,10 @@ msgstr "已删除 %d 个缓存的 README 文件；%d 个失败。"
 # en-hash: 7c0668416ca1af5823373e21618402ee
 msgid "Deleted '%s'."
 msgstr "已删除 '%s'。"
+
+# en-hash: 422ec5866bde0fc5eaf69b3651080bd9
+msgid "Devanagari"
+msgstr "天城文"
 
 # en-hash: f054e6d3a522b6189fb17855c75eb2fd
 msgid "Direct GitHub API (deprecated)"
@@ -1269,6 +1277,10 @@ msgstr "释放设备存储空间。需要时会自动重新下载缓存的内容
 msgid "Frequency"
 msgstr "频率"
 
+# en-hash: f46db51c4edb4e25baddeca111857680
+msgid "Full family"
+msgstr "完整字体族"
+
 # en-hash: e9fd06db4a5d0a2af753acbef92bdb6b
 msgid "GitHub API"
 msgstr "GitHub API"
@@ -1305,9 +1317,21 @@ msgstr "前往"
 msgid "Go to page"
 msgstr "跳转到页码"
 
+# en-hash: 0aafa497807d5ac9b509656bd13b5283
+msgid "Greek"
+msgstr "希腊文"
+
 # en-hash: 1f651ab3d2499f9ec45d86440334683e
 msgid "HTTP error"
 msgstr "HTTP 错误"
+
+# en-hash: 79e36bd7546615c24ddffd1e4591b90b
+msgid "Has bold"
+msgstr "含粗体"
+
+# en-hash: 8481edfa0c48bf60cee0008ed0be6c27
+msgid "Has italic"
+msgstr "含斜体"
 
 # en-hash: 769cb50c95fd3a43c659aa73aba99e5b
 msgid "Hourly"
@@ -1501,6 +1525,10 @@ msgstr "每页项目数：%d"
 msgid "Keep for Now"
 msgstr "暂时保留"
 
+# en-hash: 4994a8ffeba4ac3140beb89e8d41f174
+msgid "Language"
+msgstr "语言"
+
 # en-hash: 6ae8e1a8a7c0ed909275ac9b2f85ab55
 msgid "Last Updated (Newest)"
 msgstr "最近更新 (最新)"
@@ -1528,6 +1556,10 @@ msgstr "最新发布"
 # en-hash: 54f8757b0a086614ea6588643252100b
 msgid "Latest release"
 msgstr "最新发布"
+
+# en-hash: d52b59206d406f5cd2e17e107538a05f
+msgid "Latin Extended"
+msgstr "拉丁扩展"
 
 # en-hash: b0f881a2804462c73885763e90ca06b9
 msgid "License: %s"
@@ -2781,6 +2813,10 @@ msgstr "拉伸图片以铺满全屏"
 msgid "Style: "
 msgstr "样式： "
 
+# en-hash: 9645dc2fadefe77b7b72bd9b5d54282c
+msgid "Styles included"
+msgstr "包含的样式"
+
 # en-hash: 7325cff6f2242547800514ad8720bbfe
 msgid "Submit your own"
 msgstr "提交你的作品"
@@ -3112,6 +3148,10 @@ msgstr "版本：最新发布（推荐）"
 # en-hash: b245c3afd3df53d2fed9533070c7aa16
 msgid "Versions: Pin Current Installed Versions"
 msgstr "版本：固定当前已安装版本"
+
+# en-hash: 7b80fae85640c16cdb0261bef0c27636
+msgid "Vietnamese"
+msgstr "越南语"
 
 # en-hash: 2a1b83911694eadd9705b7faf25b4db0
 msgid "View QR Code"

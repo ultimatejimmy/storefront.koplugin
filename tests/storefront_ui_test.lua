@@ -974,6 +974,30 @@ if ok_browser then
         check("0-star fork is filtered out by default", result, false)
         check("Normal repo passes general filters", MainStorefront:matchesGeneralFilters(test_repo_stars, {}), true)
 
+        -- Fonts: language support and styles-included filters (catalog `scripts` / `styles`).
+        -- Scoped in a block: this chunk is near LuaJIT's 200-locals limit.
+        do
+        local cyr_full = { name = "cyr-full", kind = "font", stars = 100,
+            scripts = { "latin", "cyrillic" }, styles = { "regular", "bold", "italic", "bolditalic" } }
+        local latin_reg = { name = "latin-reg", kind = "font", stars = 100,
+            scripts = { "latin" }, styles = { "regular" } }
+        local old_cache = { name = "old-cache", kind = "font", stars = 100 }
+        local nested = { name = "nested", kind = "font", stars = 100,
+            data = { scripts = { "greek" }, styles = { "regular", "bold" } } }
+        check("Language filter keeps fonts that support the script", MainStorefront:matchesGeneralFilters(cyr_full, { font_script = "cyrillic" }), true)
+        check("Language filter drops fonts without the script", MainStorefront:matchesGeneralFilters(latin_reg, { font_script = "cyrillic" }), false)
+        check("Language filter 'all' keeps everything", MainStorefront:matchesGeneralFilters(latin_reg, { font_script = "all" }), true)
+        check("Language filter drops records cached before scripts existed", MainStorefront:matchesGeneralFilters(old_cache, { font_script = "cyrillic" }), false)
+        check("Language filter reads the raw catalog entry in data", MainStorefront:matchesGeneralFilters(nested, { font_script = "greek" }), true)
+        check("Styles filter 'italic' keeps fonts with a real italic", MainStorefront:matchesGeneralFilters(cyr_full, { font_styles = "italic" }), true)
+        check("Styles filter 'italic' drops regular-only fonts", MainStorefront:matchesGeneralFilters(latin_reg, { font_styles = "italic" }), false)
+        check("Styles filter 'bold' keeps fonts with bold", MainStorefront:matchesGeneralFilters(nested, { font_styles = "bold" }), true)
+        check("Styles filter 'full' needs all four styles", MainStorefront:matchesGeneralFilters(cyr_full, { font_styles = "full" }), true)
+        check("Styles filter 'full' drops partial families", MainStorefront:matchesGeneralFilters(nested, { font_styles = "full" }), false)
+        check("Language and styles filters combine", MainStorefront:matchesGeneralFilters(cyr_full, { font_script = "cyrillic", font_styles = "full" }), true)
+        check("Combined filters drop when either fails", MainStorefront:matchesGeneralFilters(nested, { font_script = "greek", font_styles = "full" }), false)
+        end
+
         package.loaded["storefront_plugin_paths"] = {
             getLookupPaths = function() return { "plugins" } end,
             getDefaultPluginsRoot = function() return "plugins" end,
