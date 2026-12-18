@@ -1658,7 +1658,14 @@ function Conductor.installHooks()
                     Conductor.stabilizeBeforeFork(caller_plugin)
                 end
             end
-            local pid, fd = orig_runInSubProcess(func, with_pipe, double_fork, ...)
+            -- Keep every return value: newer KOReader returns extra fds (the
+            -- OTA updater's bidirectional pipe needs the write end) (#5099)
+            local rets = { n = 0 }
+            do
+                local function pack(...) return { n = select("#", ...), ... } end
+                rets = pack(orig_runInSubProcess(func, with_pipe, double_fork, ...))
+            end
+            local pid = rets[1]
             -- Lets a timer that is running right now be learned as one that forks
             if _slot_run_depth == 0 then _fork_counter = _fork_counter + 1 end
             if _enabled and pid and not double_fork then
@@ -1675,7 +1682,7 @@ function Conductor.installHooks()
                 reportState()
                 ensureWatcher()
             end
-            return pid, fd
+            return (table.unpack or unpack)(rets, 1, rets.n)
         end
 
         local function onSubprocessFinished(pid)
