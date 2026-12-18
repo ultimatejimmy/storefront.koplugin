@@ -22,7 +22,7 @@ Storefront surfaces a curated list of plugins and patches from GitHub with filte
 - **Update tracking** for installed plugins and numbered patch files, complete with SHA comparisons and refreshable summaries.
 - **Versions tab & Git branch tracking** showing all published releases with per-version installation, pre-release filtering, and direct installation/tracking from Git branches.
 - **Storefront Blueprints** to export, share via 6-character cloud codes, and replicate complete setups across devices.
-- **Multilingual**: Available in English, German, French, Spanish, Brazilian Portuguese, Russian, Ukrainian, Turkish, Simplified Chinese, Dutch, Hungarian, Polish, Indonesian, Arabic, Italian, Serbian, Slovak, Korean, and Japanese.
+- **Multilingual**: Available in English, German, French, Spanish, Brazilian Portuguese, Russian, Ukrainian, Turkish, Simplified Chinese, Traditional Chinese (Taiwan), Dutch, Hungarian, Polish, Indonesian, Arabic, Italian, Serbian, Slovak, Korean, and Japanese.
 - **Optional authentication** through a GitHub Personal Access Token (PAT) to increase API rate limits.
 
 ## Screenshots

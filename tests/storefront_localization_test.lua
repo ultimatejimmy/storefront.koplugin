@@ -49,12 +49,13 @@ local function runTests()
     end
     Localization:init(path)
 
-    assertTest(#Localization.available_languages == 19, "Discovered 19 Languages", "Found " .. tostring(#Localization.available_languages))
+    assertTest(#Localization.available_languages == 20, "Discovered 20 Languages", "Found " .. tostring(#Localization.available_languages))
     assertTest(Localization:languageExists("en"), "Language 'en' Exists")
     assertTest(Localization:languageExists("de"), "Language 'de' Exists")
     assertTest(Localization:languageExists("es"), "Language 'es' Exists")
     assertTest(Localization:languageExists("fr"), "Language 'fr' Exists")
     assertTest(Localization:languageExists("zh_CN"), "Language 'zh_CN' Exists")
+    assertTest(Localization:languageExists("zh_TW"), "Language 'zh_TW' Exists")
     assertTest(Localization:languageExists("pt_br"), "Language 'pt_br' Exists")
     assertTest(Localization:languageExists("sk"), "Language 'sk' Exists")
 
@@ -98,6 +99,24 @@ local function runTests()
     }
     local detected_zh = Localization:detectSystemLanguage()
     assertTest(detected_zh == "zh_CN", "Detects KOReader Simplified Chinese System Language", "Got: " .. tostring(detected_zh))
+
+    _G.G_reader_settings = {
+        readSetting = function(self, key)
+            if key == "language" then return "zh_TW" end
+            return nil
+        end
+    }
+    local detected_zh_tw = Localization:detectSystemLanguage()
+    assertTest(detected_zh_tw == "zh_TW", "Detects KOReader Traditional Chinese (Taiwan) 'zh_TW' System Language", "Got: " .. tostring(detected_zh_tw))
+
+    _G.G_reader_settings = {
+        readSetting = function(self, key)
+            if key == "language" then return "zh-TW" end
+            return nil
+        end
+    }
+    local detected_zh_tw_hyphen = Localization:detectSystemLanguage()
+    assertTest(detected_zh_tw_hyphen == "zh_TW", "Normalizes 'zh-TW' to 'zh_TW'", "Got: " .. tostring(detected_zh_tw_hyphen))
 
     _G.G_reader_settings = {
         readSetting = function(self, key)
@@ -163,6 +182,16 @@ local function runTests()
     Localization:loadTranslations()
     local str_sk_install = Localization:t("btn_install")
     assertTest(str_sk_install == "Inštalovať", "Slovak Translation 'btn_install'", "Got: " .. tostring(str_sk_install))
+
+    -- Test Traditional Chinese (Taiwan) translation loading
+    Localization.current_language = "zh_TW"
+    Localization:loadTranslations()
+    local str_zh_tw_install = Localization:t("btn_install")
+    assertTest(str_zh_tw_install == "安裝", "Traditional Chinese (Taiwan) Translation 'btn_install'", "Got: " .. tostring(str_zh_tw_install))
+    local str_zh_tw_uninstall = Localization:t("btn_uninstall")
+    assertTest(str_zh_tw_uninstall == "解除安裝", "Traditional Chinese (Taiwan) Translation 'btn_uninstall'", "Got: " .. tostring(str_zh_tw_uninstall))
+    local str_zh_tw_installed_ver = Localization:t("Installed plugin \"%s\" (version %s).", "koinsight", "0.2.3")
+    assertTest(str_zh_tw_installed_ver == "已安裝外掛「koinsight」（版本 0.2.3）。", "Traditional Chinese (Taiwan) quoted install notification", "Got: " .. tostring(str_zh_tw_installed_ver))
 
     -- ----------------------------------------------------
     -- TEST 4: Fallback to English Master & Hardcoded Table
