@@ -753,6 +753,10 @@ msgstr "由 %s 精選 · %d 張桌布"
 msgid "Custom folder"
 msgstr "自訂資料夾"
 
+# en-hash: 4baf319143e8257bc8f7061e54525078
+msgid "Cyrillic"
+msgstr "西里爾字母"
+
 # en-hash: c512b685438f41daa7386329a3b8f8d3
 msgid "Daily"
 msgstr "每日"
@@ -825,6 +829,10 @@ msgstr "已刪除 %d 個快取的 README 檔案；%d 個失敗。"
 msgid "Deleted '%s'."
 msgstr "已刪除「%s」。"
 
+# en-hash: 422ec5866bde0fc5eaf69b3651080bd9
+msgid "Devanagari"
+msgstr "天城文"
+
 # en-hash: f054e6d3a522b6189fb17855c75eb2fd
 msgid "Direct GitHub API (deprecated)"
 msgstr "直接連線 GitHub API（已淘汰）"
@@ -856,6 +864,10 @@ msgstr "已停用"
 # en-hash: c8a59e7135a20b362f9c768b09454fdb
 msgid "Dismiss"
 msgstr "忽略"
+
+# en-hash: b9987a246a537f4fe86f1f2e3d10dbdb
+msgid "Display"
+msgstr "展示字型"
 
 # en-hash: 9cbc24d23b943fe4b092e79dd82948e2
 msgid "Display Options"
@@ -968,6 +980,10 @@ msgstr "正在下載至隨機輪播清單..."
 # en-hash: 5d85443302a42d23dfe25406bedec1fe
 msgid "Downloading…"
 msgstr "下載中…"
+
+# en-hash: 66acd9760fd4aac01b746826fc3bdafa
+msgid "Dyslexia"
+msgstr "閱讀障礙友善"
 
 # en-hash: 7dce122004969d56ae2e0245cb754d35
 msgid "Edit"
@@ -1305,6 +1321,10 @@ msgstr "前往"
 msgid "Go to page"
 msgstr "跳至頁面"
 
+# en-hash: 0aafa497807d5ac9b509656bd13b5283
+msgid "Greek"
+msgstr "希臘字母"
+
 # en-hash: 1f651ab3d2499f9ec45d86440334683e
 msgid "HTTP error"
 msgstr "HTTP 錯誤"
@@ -1501,6 +1521,10 @@ msgstr "每頁顯示項目數：%d"
 msgid "Keep for Now"
 msgstr "暫時保留"
 
+# en-hash: 4994a8ffeba4ac3140beb89e8d41f174
+msgid "Language"
+msgstr "語言"
+
 # en-hash: 6ae8e1a8a7c0ed909275ac9b2f85ab55
 msgid "Last Updated (Newest)"
 msgstr "最後更新（最新）"
@@ -1528,6 +1552,10 @@ msgstr "最新版本"
 # en-hash: 54f8757b0a086614ea6588643252100b
 msgid "Latest release"
 msgstr "最新版本"
+
+# en-hash: d52b59206d406f5cd2e17e107538a05f
+msgid "Latin Extended"
+msgstr "拉丁文擴充"
 
 # en-hash: b0f881a2804462c73885763e90ca06b9
 msgid "License: %s"
@@ -1624,6 +1652,10 @@ msgstr "已將 %s 與 %s 配對。"
 # en-hash: c54f1f9f6c9b36cb6aa7e8b70d44d963
 msgid "Matched repo: %s/%s"
 msgstr "已配對儲存庫：%s/%s"
+
+# en-hash: a94230457aad334d969176a18f534502
+msgid "Matches any selected"
+msgstr "符合任一所選項目"
 
 # en-hash: 922a14659fff965e2ed9254e6de9d00f
 msgid "Matching entries: %s / %s"
@@ -1744,6 +1776,10 @@ msgstr "最熱門"
 # en-hash: e7fe7f09186cbca01bbda9c023027023
 msgid "Multiple custom plugin folders are configured. Where should this plugin be installed?"
 msgstr "已設定多個自訂外掛資料夾。應將此外掛安裝至何處？"
+
+# en-hash: 429f906fb5968bf47bd968b21a388c4a
+msgid "Must support all selected"
+msgstr "須支援所有所選項目"
 
 # en-hash: 3e4c3929bba389269bbcf346a50809ea
 msgid "My wallpaper collection"
@@ -2437,6 +2473,10 @@ msgstr "還原：%s"
 msgid "Sample Text"
 msgstr "範例文字"
 
+# en-hash: 880b250cdda1114942fc55236e4cafa2
+msgid "Sans-serif"
+msgstr "無襯線體"
+
 # en-hash: c9cc8cce247e49bae79f15173ce97354
 msgid "Save"
 msgstr "儲存"
@@ -2561,6 +2601,10 @@ msgstr "選擇要配對的外掛"
 msgid "Select repository"
 msgstr "選擇儲存庫"
 
+# en-hash: 459d24b63e5a5fda317e0ae30e044e04
+msgid "Serif"
+msgstr "襯線體"
+
 # en-hash: 5d5b78699e57104f2fa03bbdf7b9197b
 msgid "Set"
 msgstr "設定"
@@ -2637,6 +2681,10 @@ msgstr "單張"
 msgid "Single Wallpaper"
 msgstr "單張桌布"
 
+# en-hash: 922c9e2d8e65fc1b5dc278703d38f01a
+msgid "Slab serif"
+msgstr "粗襯線體"
+
 # en-hash: 199a73d4643754477ed833ee6a6959ba
 msgid "Snooze Options"
 msgstr "暫停提醒選項"
@@ -2709,6 +2757,10 @@ msgstr "排序"
 msgid "Sources"
 msgstr "來源"
 
+# en-hash: 71bf3ee6ed8ea5fa302613b93c04222f
+msgid "Speed-reading"
+msgstr "速讀"
+
 # en-hash: fa3aff3c185c6dc7754235f397c2099a
 msgid "Stable"
 msgstr "穩定版"
@@ -2776,10 +2828,6 @@ msgstr "Storefront：開啟"
 # en-hash: dd2d866df5da52a1aed8e63192026530
 msgid "Stretch image to fill entire screen"
 msgstr "延展圖片以填滿整個螢幕"
-
-# en-hash: a2af7968373489748ae4a88c961e5b4d
-msgid "Style: "
-msgstr "樣式："
 
 # en-hash: 7325cff6f2242547800514ad8720bbfe
 msgid "Submit your own"
@@ -3112,6 +3160,10 @@ msgstr "版本：最新發行版（建議）"
 # en-hash: b245c3afd3df53d2fed9533070c7aa16
 msgid "Versions: Pin Current Installed Versions"
 msgstr "版本：固定目前安裝的版本"
+
+# en-hash: 7b80fae85640c16cdb0261bef0c27636
+msgid "Vietnamese"
+msgstr "越南文"
 
 # en-hash: 2a1b83911694eadd9705b7faf25b4db0
 msgid "View QR Code"
