@@ -84,7 +84,7 @@ local mock_ffiutil = {
         if not double_fork then
             running_pids[next_pid] = true
         end
-        return next_pid, next_pid + 1000
+        return next_pid, next_pid + 1000, next_pid + 2000
     end,
     isSubProcessDone = function(pid, wait)
         return not running_pids[pid]
@@ -358,7 +358,8 @@ do
     check("double_fork=true does not lock active subprocesses", df_pid ~= nil and Conductor.getActiveSubprocessCount() == 0)
 
     -- Regular subprocess locks lane and extends past 120s while still alive
-    local pid = mock_ffiutil.runInSubProcess(function() end, true)
+    local pid, rfd, wfd = mock_ffiutil.runInSubProcess(function() end, true)
+    check("runInSubProcess hook passes through every return value (#5099)", rfd == pid + 1000 and wfd == pid + 2000)
     check("runInSubProcess registers active subprocess", Conductor.getActiveSubprocessCount() == 1)
 
     local bg_ran_during_fork = false
