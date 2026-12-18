@@ -333,6 +333,14 @@ msgstr "Plano aplicado: %d instalados, %d con errores."
 msgid "Blueprints"
 msgstr "Planos"
 
+# en-hash: 114c3050111d8b8ddd830b99ccebd246
+msgid "Bold"
+msgstr "Negrita"
+
+# en-hash: dd3171c39d2b99c458c31ba1fd567a32
+msgid "Bold italic"
+msgstr "Negrita cursiva"
+
 # en-hash: 03ea37a723d863ca6c1918209c5c1a6f
 msgid "Book Cover"
 msgstr "Portada del libro"
@@ -1277,10 +1285,6 @@ msgstr "Libere espacio de almacenamiento. Los elementos en caché se vuelven a d
 msgid "Frequency"
 msgstr "Frecuencia"
 
-# en-hash: f46db51c4edb4e25baddeca111857680
-msgid "Full family"
-msgstr "Familia completa"
-
 # en-hash: e9fd06db4a5d0a2af753acbef92bdb6b
 msgid "GitHub API"
 msgstr "API de GitHub"
@@ -1324,14 +1328,6 @@ msgstr "Griego"
 # en-hash: 1f651ab3d2499f9ec45d86440334683e
 msgid "HTTP error"
 msgstr "Error HTTP"
-
-# en-hash: 79e36bd7546615c24ddffd1e4591b90b
-msgid "Has bold"
-msgstr "Con negrita"
-
-# en-hash: 8481edfa0c48bf60cee0008ed0be6c27
-msgid "Has italic"
-msgstr "Con cursiva"
 
 # en-hash: 769cb50c95fd3a43c659aa73aba99e5b
 msgid "Hourly"
@@ -1512,6 +1508,10 @@ msgstr "Invertir colores (modo noche / fondo oscuro)"
 # en-hash: 3a6bec8da59fdc67759959fa32ec296c
 msgid "It is a truth universally acknowledged, that a single man in possession of a good fortune, must be in want of a wife. However little known the feelings or views of such a man may be on his first entering a neighbourhood, this truth is so well fixed in the minds of the surrounding families, that he is considered the rightful property of some one or other of their daughters."
 msgstr "Es una verdad universalmente reconocida que todo hombre soltero, poseedor de una gran fortuna, necesita una esposa. Y muy poco valen las opiniones o sentimientos que semejante hombre pueda tener al llegar a un nuevo vecindario: esta verdad está tan arraigada en las familias de la vecindad que lo consideran propiedad legítima de alguna de sus hijas."
+
+# en-hash: 1d874710ccdcd46b95397049d2e7500c
+msgid "Italic"
+msgstr "Cursiva"
 
 # en-hash: aaaa3c0a0086a0eedaf3350d3cfe92c1
 msgid "Items per page"
@@ -1776,6 +1776,14 @@ msgstr "Más populares"
 # en-hash: e7fe7f09186cbca01bbda9c023027023
 msgid "Multiple custom plugin folders are configured. Where should this plugin be installed?"
 msgstr "Hay varias carpetas de plugins personalizadas configuradas. ¿Dónde se debe instalar este plugin?"
+
+# en-hash: 874c91d588a23aa16d34c62250481335
+msgid "Must include all selected"
+msgstr "Debe incluir todo lo seleccionado"
+
+# en-hash: 429f906fb5968bf47bd968b21a388c4a
+msgid "Must support all selected"
+msgstr "Debe admitir todo lo seleccionado"
 
 # en-hash: 3e4c3929bba389269bbcf346a50809ea
 msgid "My wallpaper collection"
@@ -2296,6 +2304,10 @@ msgstr "Actualizando catálogo…"
 # en-hash: 5c123dffc87233456030f3762f15c3f2
 msgid "Refreshing…"
 msgstr "Actualizando…"
+
+# en-hash: d2203cb1237cb6460cbad94564e39345
+msgid "Regular"
+msgstr "Normal"
 
 # en-hash: b437e453bf9e4e455cf25804ea74d071
 msgid "Reinstall"

@@ -473,6 +473,200 @@ function StorefrontFilterDialog.showInstalledFilter(arg1, arg2)
     refresh()
 end
 
+-- Fonts tab: options for the catalog's `scripts` / `styles` fields. Keys match the
+-- catalog; labels are resolved when called so they follow the UI language.
+function StorefrontFilterDialog.fontScriptOptions()
+    return {
+        { key = "cyrillic", label = _("Cyrillic") },
+        { key = "greek", label = _("Greek") },
+        { key = "vietnamese", label = _("Vietnamese") },
+        { key = "latin-ext", label = _("Latin Extended") },
+        { key = "devanagari", label = _("Devanagari") },
+    }
+end
+
+function StorefrontFilterDialog.fontStyleOptions()
+    return {
+        { key = "regular", label = _("Regular") },
+        { key = "bold", label = _("Bold") },
+        { key = "italic", label = _("Italic") },
+        { key = "bolditalic", label = _("Bold italic") },
+    }
+end
+
+-- "Any" when nothing is checked, else "Cyrillic, Greek" (first + count when long).
+function StorefrontFilterDialog.summarizeSelection(set, options)
+    local picked = {}
+    if type(set) == "table" then
+        for _, opt in ipairs(options) do
+            if set[opt.key] then table.insert(picked, opt.label) end
+        end
+    end
+    if #picked == 0 then return _("Any") end
+    if #picked <= 2 then return table.concat(picked, ", ") end
+    return picked[1] .. string.format(" (+%d)", #picked - 1)
+end
+
+-- Checkbox list overlay. `selected` is a set { key = true }; the new set goes to
+-- `on_done` when the overlay is closed with Done or Back.
+local function showChecklistOverlay(title, hint, options, selected, on_done)
+    local FocusManager = require("ui/widget/focusmanager")
+    local sw = Screen:getWidth()
+    local dialog_w = math.min(sw - sc(20), sc(380))
+    local set = {}
+    for k, v in pairs(selected or {}) do
+        if v then set[k] = true end
+    end
+
+    local overlay
+    local build
+    build = function()
+        if overlay then UIManager:close(overlay, "ui") end
+
+        local content = VerticalGroup:new{ align = "left" }
+        table.insert(content, FrameContainer:new{
+            padding = sc(8), padding_left = sc(10), bordersize = 0,
+            TextBoxWidget:new{
+                text = title,
+                face = StorefrontUtils.getTitleFace(18),
+                bold = true, fgcolor = Blitbuffer.COLOR_BLACK,
+                width = dialog_w - sc(24),
+            },
+        })
+        if hint and hint ~= "" then
+            table.insert(content, FrameContainer:new{
+                padding = 0, padding_left = sc(10), padding_bottom = sc(6), bordersize = 0,
+                TextBoxWidget:new{
+                    text = hint,
+                    face = Font:getFace("cfont", 13),
+                    fgcolor = storefront_theme.color_label_dim,
+                    width = dialog_w - sc(24),
+                },
+            })
+        end
+        table.insert(content, LineWidget:new{
+            dimen = Geom:new{ w = dialog_w - sc(4), h = sc(1) }, background = Blitbuffer.COLOR_BLACK,
+        })
+
+        local focusable = {}
+        for idx, opt in ipairs(options) do
+            local checked = set[opt.key] == true
+            local icon_size = sc(18)
+            local row_frame = FrameContainer:new{
+                bordersize = 0, padding = sc(6), padding_left = sc(14), padding_right = sc(14),
+                width = dialog_w - sc(4), background = Blitbuffer.COLOR_WHITE,
+                HorizontalGroup:new{
+                    CenterContainer:new{
+                        dimen = Geom:new{ w = icon_size + sc(4), h = icon_size + sc(4) },
+                        ImageWidget:new{
+                            file = getAssetPath(checked and "check-square.svg" or "square.svg"),
+                            width = icon_size, height = icon_size, scale_factor = 0,
+                            is_icon = true, alpha = true,
+                        },
+                    },
+                    HorizontalSpan:new{ width = sc(10) },
+                    TextBoxWidget:new{
+                        text = opt.label,
+                        face = Font:getFace("cfont", 15),
+                        fgcolor = Blitbuffer.COLOR_BLACK,
+                        width = dialog_w - sc(68), alignment = "left",
+                    },
+                },
+            }
+            local row = InputContainer:new{ row_frame }
+            row.frame = row_frame
+            row.ges_events = {
+                Tap = { GestureRange:new{ ges = "tap", range = function() return row.dimen or row_frame:getSize() end } },
+            }
+            local key = opt.key
+            local toggle = function()
+                if set[key] then set[key] = nil else set[key] = true end
+                build()
+                return true
+            end
+            row.onTap = toggle
+            row.onTapSelect = toggle
+            row.isFocusable = function() return true end
+            row.onFocus = function(self)
+                if self.frame then self.frame.invert = true; UIManager:setDirty(self.show_parent or self, "fast") end
+                return true
+            end
+            row.onUnfocus = function(self)
+                if self.frame then self.frame.invert = false; UIManager:setDirty(self.show_parent or self, "fast") end
+                return true
+            end
+            table.insert(focusable, row)
+            table.insert(content, row)
+            if idx < #options then
+                table.insert(content, LineWidget:new{
+                    dimen = Geom:new{ w = dialog_w - sc(4), h = sc(1) }, background = Blitbuffer.COLOR_LIGHT_GRAY,
+                })
+            end
+        end
+
+        local clear_btn = Button:new{
+            text = _("Clear"), text_font_size = 14,
+            bordersize = sc(1), radius = sc(3), padding = sc(3), padding_h = sc(12),
+            background = Blitbuffer.COLOR_WHITE,
+            callback = function() set = {}; build() end,
+        }
+        local done_btn = Button:new{
+            text = _("Done"), text_font_size = 14,
+            bordersize = 0, radius = sc(3), padding = sc(3), padding_h = sc(16),
+            background = Blitbuffer.COLOR_BLACK, text_font_color = Blitbuffer.COLOR_WHITE,
+            callback = function()
+                if overlay then UIManager:close(overlay, "ui") end
+                on_done(set)
+            end,
+        }
+        if done_btn.label_widget then done_btn.label_widget.fgcolor = Blitbuffer.COLOR_WHITE end
+        table.insert(content, LineWidget:new{
+            dimen = Geom:new{ w = dialog_w - sc(4), h = sc(1) }, background = Blitbuffer.COLOR_LIGHT_GRAY,
+        })
+        local btn_h = math.max(clear_btn:getSize().h, done_btn:getSize().h)
+        table.insert(content, FrameContainer:new{
+            padding = sc(6), bordersize = 0, width = dialog_w - sc(4),
+            CenterContainer:new{
+                dimen = Geom:new{ w = dialog_w - sc(20), h = btn_h },
+                HorizontalGroup:new{ clear_btn, HorizontalSpan:new{ width = sc(10) }, done_btn },
+            },
+        })
+
+        local layout = { { clear_btn, done_btn } }
+        for _, r in ipairs(focusable) do table.insert(layout, { r }) end
+
+        local key_events = { Close = { { "Back" }, { "Escape" } } }
+        local Device = require("device")
+        if Device and Device.input and Device.input.group and Device.input.group.Back then
+            table.insert(key_events.Close, { Device.input.group.Back })
+        end
+
+        overlay = FocusManager:new{
+            align = "center", vertical_align = "center",
+            dimen = Geom:new{ w = sw, h = Screen:getHeight() },
+            layout = layout, selected = { x = 2, y = 1 }, key_events = key_events,
+            FrameContainer:new{
+                padding = 0,
+                radius = storefront_theme.radius_window or 0,
+                bordersize = sc(2), color = Blitbuffer.COLOR_BLACK,
+                background = storefront_theme.color_bg or Blitbuffer.COLOR_WHITE,
+                width = dialog_w,
+                content,
+            },
+        }
+        clear_btn.show_parent = overlay
+        done_btn.show_parent = overlay
+        for _, r in ipairs(focusable) do r.show_parent = overlay end
+        overlay.onClose = function()
+            if overlay then UIManager:close(overlay, "ui") end
+            on_done(set)
+            return true
+        end
+        UIManager:show(overlay, "ui")
+    end
+    build()
+end
+
 function StorefrontFilterDialog.showCatalogFilter(arg1, arg2)
     local Storefront = (arg1 ~= StorefrontFilterDialog and arg1 and arg1.ensureBrowserState) and arg1 or arg2
     if not Storefront or type(Storefront) ~= "table" or not Storefront.ensureBrowserState then
@@ -714,45 +908,23 @@ function StorefrontFilterDialog.showCatalogFilter(arg1, arg2)
 
             -- Language support and included styles come from the fonts catalog
             -- (computed from each font's files), so they never need hand-tagging.
-            local function cycling_row(title, presets, labels, key)
-                local cur = state[key] or "all"
+            local function checklist_row(title, hint, options, key)
                 local widget = TextWidget:new{
-                    text = labels[cur] or cur,
+                    text = StorefrontFilterDialog.summarizeSelection(state[key], options),
                     face = Font:getFace("cfont", subtext_font_size),
                     fgcolor = storefront_theme.color_label_dim,
                 }
                 table.insert(content_vg, create_setting_row(title, widget, function()
-                    local nxt = presets[1]
-                    for idx, v in ipairs(presets) do
-                        if cur == v then
-                            nxt = presets[(idx % #presets) + 1]
-                            break
-                        end
-                    end
-                    state[key] = nxt
-                    refresh()
+                    showChecklistOverlay(title, hint, options, state[key], function(new_set)
+                        state[key] = new_set
+                        refresh()
+                    end)
                 end))
             end
-            cycling_row(_("Language"),
-                { "all", "cyrillic", "greek", "vietnamese", "latin-ext", "devanagari" },
-                {
-                    all = _("Any"),
-                    cyrillic = _("Cyrillic"),
-                    greek = _("Greek"),
-                    vietnamese = _("Vietnamese"),
-                    ["latin-ext"] = _("Latin Extended"),
-                    devanagari = _("Devanagari"),
-                },
-                "font_script")
-            cycling_row(_("Styles included"),
-                { "all", "italic", "bold", "full" },
-                {
-                    all = _("Any"),
-                    italic = _("Has italic"),
-                    bold = _("Has bold"),
-                    full = _("Full family"),
-                },
-                "font_styles")
+            checklist_row(_("Language"), _("Must support all selected"),
+                StorefrontFilterDialog.fontScriptOptions(), "font_scripts")
+            checklist_row(_("Styles included"), _("Must include all selected"),
+                StorefrontFilterDialog.fontStyleOptions(), "font_styles")
         end
 
         -- Min. stars row (presets: 0 -> 10 -> 50 -> 100 -> 500 -> 1000 -> 0)
@@ -806,8 +978,8 @@ function StorefrontFilterDialog.showCatalogFilter(arg1, arg2)
             state.search_text = ""
             state.owner = ""
             state.font_category = "all"
-            state.font_script = "all"
-            state.font_styles = "all"
+            state.font_scripts = {}
+            state.font_styles = {}
             state.min_stars = 0
             state.sort_mode = (state.tab == "Fonts" or state.kind == "font") and "downloads_desc" or "stars_desc"
             state.page = 1

@@ -333,6 +333,14 @@ msgstr "蓝图应用完成：已安装 %d 个，失败 %d 个。"
 msgid "Blueprints"
 msgstr "蓝图"
 
+# en-hash: 114c3050111d8b8ddd830b99ccebd246
+msgid "Bold"
+msgstr "粗体"
+
+# en-hash: dd3171c39d2b99c458c31ba1fd567a32
+msgid "Bold italic"
+msgstr "粗斜体"
+
 # en-hash: 03ea37a723d863ca6c1918209c5c1a6f
 msgid "Book Cover"
 msgstr "图书封面"
@@ -1277,10 +1285,6 @@ msgstr "释放设备存储空间。需要时会自动重新下载缓存的内容
 msgid "Frequency"
 msgstr "频率"
 
-# en-hash: f46db51c4edb4e25baddeca111857680
-msgid "Full family"
-msgstr "完整字体族"
-
 # en-hash: e9fd06db4a5d0a2af753acbef92bdb6b
 msgid "GitHub API"
 msgstr "GitHub API"
@@ -1324,14 +1328,6 @@ msgstr "希腊文"
 # en-hash: 1f651ab3d2499f9ec45d86440334683e
 msgid "HTTP error"
 msgstr "HTTP 错误"
-
-# en-hash: 79e36bd7546615c24ddffd1e4591b90b
-msgid "Has bold"
-msgstr "含粗体"
-
-# en-hash: 8481edfa0c48bf60cee0008ed0be6c27
-msgid "Has italic"
-msgstr "含斜体"
 
 # en-hash: 769cb50c95fd3a43c659aa73aba99e5b
 msgid "Hourly"
@@ -1512,6 +1508,10 @@ msgstr "反转颜色（夜间模式 / 深色背景）"
 # en-hash: 3a6bec8da59fdc67759959fa32ec296c
 msgid "It is a truth universally acknowledged, that a single man in possession of a good fortune, must be in want of a wife. However little known the feelings or views of such a man may be on his first entering a neighbourhood, this truth is so well fixed in the minds of the surrounding families, that he is considered the rightful property of some one or other of their daughters."
 msgstr "凡是有钱的单身汉，总想娶位太太，这已经成了一条条公认的真理。"
+
+# en-hash: 1d874710ccdcd46b95397049d2e7500c
+msgid "Italic"
+msgstr "斜体"
 
 # en-hash: aaaa3c0a0086a0eedaf3350d3cfe92c1
 msgid "Items per page"
@@ -1776,6 +1776,14 @@ msgstr "最受欢迎"
 # en-hash: e7fe7f09186cbca01bbda9c023027023
 msgid "Multiple custom plugin folders are configured. Where should this plugin be installed?"
 msgstr "配置了多个自定义插件文件夹。该插件应安装到何处？"
+
+# en-hash: 874c91d588a23aa16d34c62250481335
+msgid "Must include all selected"
+msgstr "必须包含所有选中项"
+
+# en-hash: 429f906fb5968bf47bd968b21a388c4a
+msgid "Must support all selected"
+msgstr "必须支持所有选中项"
 
 # en-hash: 3e4c3929bba389269bbcf346a50809ea
 msgid "My wallpaper collection"
@@ -2296,6 +2304,10 @@ msgstr "正在刷新目录…"
 # en-hash: 5c123dffc87233456030f3762f15c3f2
 msgid "Refreshing…"
 msgstr "正在刷新…"
+
+# en-hash: d2203cb1237cb6460cbad94564e39345
+msgid "Regular"
+msgstr "常规"
 
 # en-hash: b437e453bf9e4e455cf25804ea74d071
 msgid "Reinstall"

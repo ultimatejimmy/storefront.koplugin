@@ -333,6 +333,14 @@ msgstr "설계도 적용 완료: %d개 설치됨, %d개 실패."
 msgid "Blueprints"
 msgstr "설계도"
 
+# en-hash: 114c3050111d8b8ddd830b99ccebd246
+msgid "Bold"
+msgstr "굵게"
+
+# en-hash: dd3171c39d2b99c458c31ba1fd567a32
+msgid "Bold italic"
+msgstr "굵은 기울임"
+
 # en-hash: 03ea37a723d863ca6c1918209c5c1a6f
 msgid "Book Cover"
 msgstr "책 표지"
@@ -1277,10 +1285,6 @@ msgstr "기기 저장 공간을 확보합니다. 캐시된 항목은 필요할 �
 msgid "Frequency"
 msgstr "주기"
 
-# en-hash: f46db51c4edb4e25baddeca111857680
-msgid "Full family"
-msgstr "전체 패밀리"
-
 # en-hash: e9fd06db4a5d0a2af753acbef92bdb6b
 msgid "GitHub API"
 msgstr "GitHub API"
@@ -1324,14 +1328,6 @@ msgstr "그리스 문자"
 # en-hash: 1f651ab3d2499f9ec45d86440334683e
 msgid "HTTP error"
 msgstr "HTTP 오류"
-
-# en-hash: 79e36bd7546615c24ddffd1e4591b90b
-msgid "Has bold"
-msgstr "굵게 포함"
-
-# en-hash: 8481edfa0c48bf60cee0008ed0be6c27
-msgid "Has italic"
-msgstr "기울임 포함"
 
 # en-hash: 769cb50c95fd3a43c659aa73aba99e5b
 msgid "Hourly"
@@ -1512,6 +1508,10 @@ msgstr "색상 반전 (야간 모드 / 어두운 배경)"
 # en-hash: 3a6bec8da59fdc67759959fa32ec296c
 msgid "It is a truth universally acknowledged, that a single man in possession of a good fortune, must be in want of a wife. However little known the feelings or views of such a man may be on his first entering a neighbourhood, this truth is so well fixed in the minds of the surrounding families, that he is considered the rightful property of some one or other of their daughters."
 msgstr "재산이 많은 독신 남성에게 아내가 필요하다는 것은 누구나 인정하는 진리이다. 이러한 남자가 마을에 처음 들어왔을 때 그의 감정이나 생각이 얼마나 잘 알려져 있지 않든 간에, 이 진리는 주변 가족들의 마음에 잘 잡혀 있어서 그 남자는 자신의 딸들 중 한 명의 정당한 자산으로 여겨진다."
+
+# en-hash: 1d874710ccdcd46b95397049d2e7500c
+msgid "Italic"
+msgstr "기울임"
 
 # en-hash: aaaa3c0a0086a0eedaf3350d3cfe92c1
 msgid "Items per page"
@@ -1776,6 +1776,14 @@ msgstr "인기순"
 # en-hash: e7fe7f09186cbca01bbda9c023027023
 msgid "Multiple custom plugin folders are configured. Where should this plugin be installed?"
 msgstr "여러 사용자 지정 플러그인 폴더가 설정되어 있습니다. 이 플러그인을 어디에 설치하시겠습니까?"
+
+# en-hash: 874c91d588a23aa16d34c62250481335
+msgid "Must include all selected"
+msgstr "선택한 항목을 모두 포함해야 함"
+
+# en-hash: 429f906fb5968bf47bd968b21a388c4a
+msgid "Must support all selected"
+msgstr "선택한 항목을 모두 지원해야 함"
 
 # en-hash: 3e4c3929bba389269bbcf346a50809ea
 msgid "My wallpaper collection"
@@ -2296,6 +2304,10 @@ msgstr "카탈로그 새로고침 중…"
 # en-hash: 5c123dffc87233456030f3762f15c3f2
 msgid "Refreshing…"
 msgstr "새로고침 중…"
+
+# en-hash: d2203cb1237cb6460cbad94564e39345
+msgid "Regular"
+msgstr "보통"
 
 # en-hash: b437e453bf9e4e455cf25804ea74d071
 msgid "Reinstall"

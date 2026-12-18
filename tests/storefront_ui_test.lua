@@ -984,18 +984,32 @@ if ok_browser then
         local old_cache = { name = "old-cache", kind = "font", stars = 100 }
         local nested = { name = "nested", kind = "font", stars = 100,
             data = { scripts = { "greek" }, styles = { "regular", "bold" } } }
-        check("Language filter keeps fonts that support the script", MainStorefront:matchesGeneralFilters(cyr_full, { font_script = "cyrillic" }), true)
-        check("Language filter drops fonts without the script", MainStorefront:matchesGeneralFilters(latin_reg, { font_script = "cyrillic" }), false)
-        check("Language filter 'all' keeps everything", MainStorefront:matchesGeneralFilters(latin_reg, { font_script = "all" }), true)
-        check("Language filter drops records cached before scripts existed", MainStorefront:matchesGeneralFilters(old_cache, { font_script = "cyrillic" }), false)
-        check("Language filter reads the raw catalog entry in data", MainStorefront:matchesGeneralFilters(nested, { font_script = "greek" }), true)
-        check("Styles filter 'italic' keeps fonts with a real italic", MainStorefront:matchesGeneralFilters(cyr_full, { font_styles = "italic" }), true)
-        check("Styles filter 'italic' drops regular-only fonts", MainStorefront:matchesGeneralFilters(latin_reg, { font_styles = "italic" }), false)
-        check("Styles filter 'bold' keeps fonts with bold", MainStorefront:matchesGeneralFilters(nested, { font_styles = "bold" }), true)
-        check("Styles filter 'full' needs all four styles", MainStorefront:matchesGeneralFilters(cyr_full, { font_styles = "full" }), true)
-        check("Styles filter 'full' drops partial families", MainStorefront:matchesGeneralFilters(nested, { font_styles = "full" }), false)
-        check("Language and styles filters combine", MainStorefront:matchesGeneralFilters(cyr_full, { font_script = "cyrillic", font_styles = "full" }), true)
-        check("Combined filters drop when either fails", MainStorefront:matchesGeneralFilters(nested, { font_script = "greek", font_styles = "full" }), false)
+        check("Language filter keeps fonts that support the script", MainStorefront:matchesGeneralFilters(cyr_full, { font_scripts = { cyrillic = true } }), true)
+        check("Language filter drops fonts without the script", MainStorefront:matchesGeneralFilters(latin_reg, { font_scripts = { cyrillic = true } }), false)
+        check("Empty language set keeps everything", MainStorefront:matchesGeneralFilters(latin_reg, { font_scripts = {} }), true)
+        check("Language filter ignores unchecked entries", MainStorefront:matchesGeneralFilters(latin_reg, { font_scripts = { cyrillic = false } }), true)
+        check("Language filter drops records cached before scripts existed", MainStorefront:matchesGeneralFilters(old_cache, { font_scripts = { cyrillic = true } }), false)
+        check("Language filter reads the raw catalog entry in data", MainStorefront:matchesGeneralFilters(nested, { font_scripts = { greek = true } }), true)
+        check("Several languages need all of them", MainStorefront:matchesGeneralFilters(cyr_full, { font_scripts = { cyrillic = true, greek = true } }), false)
+        check("Several languages pass when the font has all", MainStorefront:matchesGeneralFilters({ kind = "font", stars = 100, scripts = { "latin", "cyrillic", "greek" } }, { font_scripts = { cyrillic = true, greek = true } }), true)
+        check("Styles filter keeps fonts with a real italic", MainStorefront:matchesGeneralFilters(cyr_full, { font_styles = { italic = true } }), true)
+        check("Styles filter drops regular-only fonts", MainStorefront:matchesGeneralFilters(latin_reg, { font_styles = { italic = true } }), false)
+        check("Styles filter keeps fonts with bold", MainStorefront:matchesGeneralFilters(nested, { font_styles = { bold = true } }), true)
+        check("Several styles need all of them", MainStorefront:matchesGeneralFilters(nested, { font_styles = { bold = true, italic = true } }), false)
+        check("All four styles match a full family", MainStorefront:matchesGeneralFilters(cyr_full, { font_styles = { regular = true, bold = true, italic = true, bolditalic = true } }), true)
+        check("Language and styles filters combine", MainStorefront:matchesGeneralFilters(cyr_full, { font_scripts = { cyrillic = true }, font_styles = { bolditalic = true } }), true)
+        check("Combined filters drop when either fails", MainStorefront:matchesGeneralFilters(nested, { font_scripts = { greek = true }, font_styles = { italic = true } }), false)
+        local ok_fd, FD = pcall(require, "storefront_filter_dialog")
+        check("Filter dialog module loads", ok_fd, true)
+        if ok_fd then
+            local script_opts = FD.fontScriptOptions()
+            check("Language options cover the catalog's scripts", #script_opts, 5)
+            check("Style options match catalog style keys", FD.fontStyleOptions()[4].key, "bolditalic")
+            check("Empty selection summarizes as Any", FD.summarizeSelection({}, script_opts), "Any")
+            check("One selection summarizes by label", FD.summarizeSelection({ greek = true }, script_opts), "Greek")
+            check("Two selections list both labels", FD.summarizeSelection({ cyrillic = true, greek = true }, script_opts), "Cyrillic, Greek")
+            check("Three selections collapse to first plus count", FD.summarizeSelection({ cyrillic = true, greek = true, vietnamese = true }, script_opts), "Cyrillic (+2)")
+        end
         end
 
         package.loaded["storefront_plugin_paths"] = {

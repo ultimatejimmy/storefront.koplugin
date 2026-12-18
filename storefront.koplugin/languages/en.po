@@ -251,6 +251,12 @@ msgstr "Blueprint applied: %d installed, %d failed."
 msgid "Blueprints"
 msgstr "Blueprints"
 
+msgid "Bold"
+msgstr "Bold"
+
+msgid "Bold italic"
+msgstr "Bold italic"
+
 msgid "Book Cover"
 msgstr "Book Cover"
 
@@ -959,9 +965,6 @@ msgstr "Free up storage space on your device. Cached items are re-downloaded aut
 msgid "Frequency"
 msgstr "Frequency"
 
-msgid "Full family"
-msgstr "Full family"
-
 msgid "GitHub API"
 msgstr "GitHub API"
 
@@ -994,12 +997,6 @@ msgstr "Greek"
 
 msgid "HTTP error"
 msgstr "HTTP error"
-
-msgid "Has bold"
-msgstr "Has bold"
-
-msgid "Has italic"
-msgstr "Has italic"
 
 msgid "Hourly"
 msgstr "Hourly"
@@ -1135,6 +1132,9 @@ msgstr "Invert colors (night mode/dark background)"
 
 msgid "It is a truth universally acknowledged, that a single man in possession of a good fortune, must be in want of a wife. However little known the feelings or views of such a man may be on his first entering a neighbourhood, this truth is so well fixed in the minds of the surrounding families, that he is considered the rightful property of some one or other of their daughters."
 msgstr "It is a truth universally acknowledged, that a single man in possession of a good fortune, must be in want of a wife. However little known the feelings or views of such a man may be on his first entering a neighbourhood, this truth is so well fixed in the minds of the surrounding families, that he is considered the rightful property of some one or other of their daughters."
+
+msgid "Italic"
+msgstr "Italic"
 
 msgid "Items per page"
 msgstr "Items per page"
@@ -1333,6 +1333,12 @@ msgstr "Most Popular"
 
 msgid "Multiple custom plugin folders are configured. Where should this plugin be installed?"
 msgstr "Multiple custom plugin folders are configured. Where should this plugin be installed?"
+
+msgid "Must include all selected"
+msgstr "Must include all selected"
+
+msgid "Must support all selected"
+msgstr "Must support all selected"
 
 msgid "My wallpaper collection"
 msgstr "My wallpaper collection"
@@ -1723,6 +1729,9 @@ msgstr "Refreshing catalog…"
 
 msgid "Refreshing…"
 msgstr "Refreshing…"
+
+msgid "Regular"
+msgstr "Regular"
 
 msgid "Reinstall"
 msgstr "Reinstall"
