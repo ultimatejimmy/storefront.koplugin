@@ -195,7 +195,10 @@ def parse_po(file_path):
             entries.append(current_entry)
     return entries
 
-def save_po(file_path, lang_name, lang_code, keys, translations, fallback_map, en_final):
+def save_po(file_path, lang_name, lang_code, keys, translations, fallback_map, en_final, kept_hashes=None):
+    # kept_hashes: {key: old_hash_or_None} for entries still awaiting a translation.
+    # Their old en-hash is written back so the next sync asks for them again.
+    kept_hashes = kept_hashes or {}
     os.makedirs(os.path.dirname(file_path), exist_ok=True)
     chunks = [
         'msgid ""\nmsgstr ""\n',
@@ -218,8 +221,12 @@ def save_po(file_path, lang_name, lang_code, keys, translations, fallback_map, e
 
         if lang_code != 'en':
             en_val = en_final.get(key, "")
-            if en_val:
-                chunks.append(f'# en-hash: {get_md5(en_val)}\n')
+            if key in kept_hashes:
+                en_hash = kept_hashes[key]
+            else:
+                en_hash = get_md5(en_val) if en_val else None
+            if en_hash:
+                chunks.append(f'# en-hash: {en_hash}\n')
         chunks.append(f'msgid "{encode_po_string(key)}"\n')
         chunks.append(f'msgstr "{encode_po_string(val)}"\n\n')
 
@@ -242,6 +249,24 @@ def validate_translations(lang_code, requested, translated):
         elif format_specifiers(value) != format_specifiers(english):
             errors.append(f"{lang_code}: format specifiers differ for {key!r}")
     return errors
+
+def accept_translations(lang_code, requested, translated):
+    """Split a provider reply into translations that pass validation and errors.
+
+    Only requested keys are taken. A reply that is missing, empty, plain English,
+    corrupt or has different format specifiers is rejected, so the entry keeps
+    its current value and is requested again on the next sync.
+    """
+    if not isinstance(translated, dict):
+        translated = {}
+    accepted, errors = {}, []
+    for key, english in requested.items():
+        key_errors = validate_translations(lang_code, {key: english}, translated)
+        if key_errors:
+            errors.extend(key_errors)
+        else:
+            accepted[key] = translated[key]
+    return accepted, errors
 
 def find_untranslated(en_final, existing_tr, existing_hashes):
     """Return {key: english} for entries that still need translating.
@@ -448,6 +473,7 @@ def sync():
     has_gemini = get_gemini_key() is not None
     is_interactive = sys.stdin.isatty()
 
+    all_accepted = {}
     if all_untranslated:
         print("\nMissing or empty translations detected:")
         for lang_code, keys in sorted(all_untranslated.items()):
@@ -464,10 +490,21 @@ def sync():
             else:
                 print("\nAuto-translating using Gemini API...")
                 translations = translate_all_gemini(all_untranslated, lang_names)
-                for lang_code, tr_map in translations.items():
-                    if lang_code in all_existing_tr:
-                        for k, v in tr_map.items():
-                            all_existing_tr[lang_code][k] = v
+                for lang_code, requested in sorted(all_untranslated.items()):
+                    accepted, errors = accept_translations(lang_code, requested, translations.get(lang_code))
+                    all_existing_tr[lang_code].update(accepted)
+                    all_accepted[lang_code] = set(accepted)
+                    if errors:
+                        print(f"  - Rejected {len(errors)} reply(s) for {lang_code}; they stay pending:")
+                        for err in errors:
+                            print(f"      {err}")
+
+    # Anything requested but not translated keeps its old en-hash, so it stays pending.
+    all_kept_hashes = {}
+    for lang_code, requested in all_untranslated.items():
+        hashes = all_existing_hashes[lang_code]
+        accepted = all_accepted.get(lang_code, set())
+        all_kept_hashes[lang_code] = {k: hashes.get(k) for k in requested if k not in accepted}
 
     for file in lang_files:
         lang_code = file.split('.')[0]
@@ -475,7 +512,8 @@ def sync():
         lang_name = lang_names[lang_code]
         existing_tr = all_existing_tr[lang_code]
 
-        save_po(path, lang_name, lang_code, en_final.keys(), existing_tr, fallback_map, en_final)
+        save_po(path, lang_name, lang_code, en_final.keys(), existing_tr, fallback_map, en_final,
+                all_kept_hashes.get(lang_code))
         missing_count = len([k for k in en_final if k not in existing_tr or existing_tr[k] == ""])
         print(f"Updated {file} ({missing_count} keys need translation)")
 
