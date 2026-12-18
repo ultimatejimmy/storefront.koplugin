@@ -333,14 +333,6 @@ msgstr "Blueprint použitý: %d nainštalovaných, %d zlyhalo."
 msgid "Blueprints"
 msgstr "Blueprinty"
 
-# en-hash: 114c3050111d8b8ddd830b99ccebd246
-msgid "Bold"
-msgstr "Tučné"
-
-# en-hash: dd3171c39d2b99c458c31ba1fd567a32
-msgid "Bold italic"
-msgstr "Tučná kurzíva"
-
 # en-hash: 03ea37a723d863ca6c1918209c5c1a6f
 msgid "Book Cover"
 msgstr "Obálka knihy"
@@ -873,6 +865,10 @@ msgstr "Vypnuté"
 msgid "Dismiss"
 msgstr "Skryť"
 
+# en-hash: b9987a246a537f4fe86f1f2e3d10dbdb
+msgid "Display"
+msgstr "Dekoratívne"
+
 # en-hash: 9cbc24d23b943fe4b092e79dd82948e2
 msgid "Display Options"
 msgstr "Možnosti zobrazenia"
@@ -984,6 +980,10 @@ msgstr "Sťahujem do zoznamu striedania..."
 # en-hash: 5d85443302a42d23dfe25406bedec1fe
 msgid "Downloading…"
 msgstr "Sťahujem…"
+
+# en-hash: 66acd9760fd4aac01b746826fc3bdafa
+msgid "Dyslexia"
+msgstr "Dyslexia"
 
 # en-hash: 7dce122004969d56ae2e0245cb754d35
 msgid "Edit"
@@ -1509,10 +1509,6 @@ msgstr "Invertovať farby (nočný režim/tmavé pozadie)"
 msgid "It is a truth universally acknowledged, that a single man in possession of a good fortune, must be in want of a wife. However little known the feelings or views of such a man may be on his first entering a neighbourhood, this truth is so well fixed in the minds of the surrounding families, that he is considered the rightful property of some one or other of their daughters."
 msgstr "Je všeobecne uznávanou pravdou, že slobodný muž, ktorý má slušný majetok, musí potrebovať manželku. Nech sú city či názory takého muža pri jeho prvom príchode do susedstva akokoľvek neznáme, táto pravda je v mysliach okolitých rodín zakorenená tak pevne, že ho považujú za právoplatné vlastníctvo niektorej zo svojich dcér."
 
-# en-hash: 1d874710ccdcd46b95397049d2e7500c
-msgid "Italic"
-msgstr "Kurzíva"
-
 # en-hash: aaaa3c0a0086a0eedaf3350d3cfe92c1
 msgid "Items per page"
 msgstr "Položiek na stranu"
@@ -1657,6 +1653,10 @@ msgstr "%s bol spárovaný s %s."
 msgid "Matched repo: %s/%s"
 msgstr "Spárovaný repozitár: %s/%s"
 
+# en-hash: a94230457aad334d969176a18f534502
+msgid "Matches any selected"
+msgstr "Zodpovedá ktorémukoľvek vybranému"
+
 # en-hash: 922a14659fff965e2ed9254e6de9d00f
 msgid "Matching entries: %s / %s"
 msgstr "Porovnávané položky: %s / %s"
@@ -1776,10 +1776,6 @@ msgstr "Najpopulárnejšie"
 # en-hash: e7fe7f09186cbca01bbda9c023027023
 msgid "Multiple custom plugin folders are configured. Where should this plugin be installed?"
 msgstr "Je nastavených viacero vlastných priečinkov s doplnkami. Kam sa má tento doplnok nainštalovať?"
-
-# en-hash: 874c91d588a23aa16d34c62250481335
-msgid "Must include all selected"
-msgstr "Musí obsahovať všetko vybrané"
 
 # en-hash: 429f906fb5968bf47bd968b21a388c4a
 msgid "Must support all selected"
@@ -2305,10 +2301,6 @@ msgstr "Obnovujem katalóg…"
 msgid "Refreshing…"
 msgstr "Obnovujem…"
 
-# en-hash: d2203cb1237cb6460cbad94564e39345
-msgid "Regular"
-msgstr "Normálne"
-
 # en-hash: b437e453bf9e4e455cf25804ea74d071
 msgid "Reinstall"
 msgstr "Preinštalovať"
@@ -2481,6 +2473,10 @@ msgstr "Obnoviť: %s"
 msgid "Sample Text"
 msgstr "Ukážkový text"
 
+# en-hash: 880b250cdda1114942fc55236e4cafa2
+msgid "Sans-serif"
+msgstr "Bezpätkové"
+
 # en-hash: c9cc8cce247e49bae79f15173ce97354
 msgid "Save"
 msgstr "Uložiť"
@@ -2605,6 +2601,10 @@ msgstr "Vyberte doplnok na spárovanie"
 msgid "Select repository"
 msgstr "Vyberte repozitár"
 
+# en-hash: 459d24b63e5a5fda317e0ae30e044e04
+msgid "Serif"
+msgstr "Pätkové"
+
 # en-hash: 5d5b78699e57104f2fa03bbdf7b9197b
 msgid "Set"
 msgstr "Nastaviť"
@@ -2681,6 +2681,10 @@ msgstr "Jednotlivá"
 msgid "Single Wallpaper"
 msgstr "Jednotlivá tapeta"
 
+# en-hash: 922c9e2d8e65fc1b5dc278703d38f01a
+msgid "Slab serif"
+msgstr "Doskové"
+
 # en-hash: 199a73d4643754477ed833ee6a6959ba
 msgid "Snooze Options"
 msgstr "Možnosti odloženia"
@@ -2753,6 +2757,10 @@ msgstr "Zoraďovanie"
 msgid "Sources"
 msgstr "Zdroje"
 
+# en-hash: 71bf3ee6ed8ea5fa302613b93c04222f
+msgid "Speed-reading"
+msgstr "Rýchločítanie"
+
 # en-hash: fa3aff3c185c6dc7754235f397c2099a
 msgid "Stable"
 msgstr "Stabilné"
@@ -2820,14 +2828,6 @@ msgstr "Storefront: Otvoriť"
 # en-hash: dd2d866df5da52a1aed8e63192026530
 msgid "Stretch image to fill entire screen"
 msgstr "Roztiahnuť obrázok na celú obrazovku"
-
-# en-hash: a2af7968373489748ae4a88c961e5b4d
-msgid "Style: "
-msgstr "Rez: "
-
-# en-hash: 9645dc2fadefe77b7b72bd9b5d54282c
-msgid "Styles included"
-msgstr "Zahrnuté štýly"
 
 # en-hash: 7325cff6f2242547800514ad8720bbfe
 msgid "Submit your own"

@@ -1511,8 +1511,6 @@ function CatalogClient.processFontsDataToStaging(fonts, staging_fonts_file, fetc
             description = repo.description ~= json.null and tostring(repo.description or "") or "",
             category = tostring(repo.category or "Serif"),
             scripts = type(repo.scripts) == "table" and repo.scripts or nil,
-            styles = type(repo.styles) == "table" and repo.styles or nil,
-            variable = repo.variable == true or nil,
             license = tostring(repo.license or "OFL"),
             stars = tonumber(repo.stargazers_count) or tonumber(repo.stars) or 0,
             downloads = tonumber(repo.downloads) or 0,

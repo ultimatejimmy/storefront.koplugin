@@ -333,14 +333,6 @@ msgstr "ブループリント適用完了: %d件インストール、%d件失敗
 msgid "Blueprints"
 msgstr "ブループリント"
 
-# en-hash: 114c3050111d8b8ddd830b99ccebd246
-msgid "Bold"
-msgstr "太字"
-
-# en-hash: dd3171c39d2b99c458c31ba1fd567a32
-msgid "Bold italic"
-msgstr "太字斜体"
-
 # en-hash: 03ea37a723d863ca6c1918209c5c1a6f
 msgid "Book Cover"
 msgstr "本の表紙"
@@ -873,6 +865,10 @@ msgstr "無効"
 msgid "Dismiss"
 msgstr "閉じる"
 
+# en-hash: b9987a246a537f4fe86f1f2e3d10dbdb
+msgid "Display"
+msgstr "ディスプレイ"
+
 # en-hash: 9cbc24d23b943fe4b092e79dd82948e2
 msgid "Display Options"
 msgstr "表示オプション"
@@ -984,6 +980,10 @@ msgstr "シャッフルプールにダウンロード中..."
 # en-hash: 5d85443302a42d23dfe25406bedec1fe
 msgid "Downloading…"
 msgstr "ダウンロード中…"
+
+# en-hash: 66acd9760fd4aac01b746826fc3bdafa
+msgid "Dyslexia"
+msgstr "ディスレクシア"
 
 # en-hash: 7dce122004969d56ae2e0245cb754d35
 msgid "Edit"
@@ -1509,10 +1509,6 @@ msgstr "色を反転（夜間モード / ダーク背景）"
 msgid "It is a truth universally acknowledged, that a single man in possession of a good fortune, must be in want of a wife. However little known the feelings or views of such a man may be on his first entering a neighbourhood, this truth is so well fixed in the minds of the surrounding families, that he is considered the rightful property of some one or other of their daughters."
 msgstr "資産のある独身男性が妻を求めているということは、世一般的によく知られた真理である。"
 
-# en-hash: 1d874710ccdcd46b95397049d2e7500c
-msgid "Italic"
-msgstr "斜体"
-
 # en-hash: aaaa3c0a0086a0eedaf3350d3cfe92c1
 msgid "Items per page"
 msgstr "1ページあたりの項目数"
@@ -1657,6 +1653,10 @@ msgstr "%s を %s に関連付けました。"
 msgid "Matched repo: %s/%s"
 msgstr "照合済みリポジトリ: %s/%s"
 
+# en-hash: a94230457aad334d969176a18f534502
+msgid "Matches any selected"
+msgstr "いずれかに一致"
+
 # en-hash: 922a14659fff965e2ed9254e6de9d00f
 msgid "Matching entries: %s / %s"
 msgstr "一致する項目: %s / %s"
@@ -1776,10 +1776,6 @@ msgstr "人気順"
 # en-hash: e7fe7f09186cbca01bbda9c023027023
 msgid "Multiple custom plugin folders are configured. Where should this plugin be installed?"
 msgstr "複数のカスタムプラグインフォルダが設定されています。このプラグインをどこにインストールしますか？"
-
-# en-hash: 874c91d588a23aa16d34c62250481335
-msgid "Must include all selected"
-msgstr "選択をすべて含むもの"
 
 # en-hash: 429f906fb5968bf47bd968b21a388c4a
 msgid "Must support all selected"
@@ -2305,10 +2301,6 @@ msgstr "カタログを更新中…"
 msgid "Refreshing…"
 msgstr "更新中…"
 
-# en-hash: d2203cb1237cb6460cbad94564e39345
-msgid "Regular"
-msgstr "標準"
-
 # en-hash: b437e453bf9e4e455cf25804ea74d071
 msgid "Reinstall"
 msgstr "再インストール"
@@ -2481,6 +2473,10 @@ msgstr "復元: %s"
 msgid "Sample Text"
 msgstr "サンプルテキスト"
 
+# en-hash: 880b250cdda1114942fc55236e4cafa2
+msgid "Sans-serif"
+msgstr "サンセリフ"
+
 # en-hash: c9cc8cce247e49bae79f15173ce97354
 msgid "Save"
 msgstr "保存"
@@ -2605,6 +2601,10 @@ msgstr "関連付けるプラグインを選択"
 msgid "Select repository"
 msgstr "リポジトリを選択"
 
+# en-hash: 459d24b63e5a5fda317e0ae30e044e04
+msgid "Serif"
+msgstr "セリフ"
+
 # en-hash: 5d5b78699e57104f2fa03bbdf7b9197b
 msgid "Set"
 msgstr "設定"
@@ -2681,6 +2681,10 @@ msgstr "単一"
 msgid "Single Wallpaper"
 msgstr "単一壁紙"
 
+# en-hash: 922c9e2d8e65fc1b5dc278703d38f01a
+msgid "Slab serif"
+msgstr "スラブセリフ"
+
 # en-hash: 199a73d4643754477ed833ee6a6959ba
 msgid "Snooze Options"
 msgstr "スヌーズ設定"
@@ -2753,6 +2757,10 @@ msgstr "並べ替え"
 msgid "Sources"
 msgstr "ソース"
 
+# en-hash: 71bf3ee6ed8ea5fa302613b93c04222f
+msgid "Speed-reading"
+msgstr "速読"
+
 # en-hash: fa3aff3c185c6dc7754235f397c2099a
 msgid "Stable"
 msgstr "安定版"
@@ -2820,14 +2828,6 @@ msgstr "Storefront: 開く"
 # en-hash: dd2d866df5da52a1aed8e63192026530
 msgid "Stretch image to fill entire screen"
 msgstr "画面全体に合わせて拡大"
-
-# en-hash: a2af7968373489748ae4a88c961e5b4d
-msgid "Style: "
-msgstr "スタイル: "
-
-# en-hash: 9645dc2fadefe77b7b72bd9b5d54282c
-msgid "Styles included"
-msgstr "含まれるスタイル"
 
 # en-hash: 7325cff6f2242547800514ad8720bbfe
 msgid "Submit your own"

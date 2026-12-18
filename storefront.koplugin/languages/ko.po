@@ -333,14 +333,6 @@ msgstr "설계도 적용 완료: %d개 설치됨, %d개 실패."
 msgid "Blueprints"
 msgstr "설계도"
 
-# en-hash: 114c3050111d8b8ddd830b99ccebd246
-msgid "Bold"
-msgstr "굵게"
-
-# en-hash: dd3171c39d2b99c458c31ba1fd567a32
-msgid "Bold italic"
-msgstr "굵은 기울임"
-
 # en-hash: 03ea37a723d863ca6c1918209c5c1a6f
 msgid "Book Cover"
 msgstr "책 표지"
@@ -873,6 +865,10 @@ msgstr "비활성화됨"
 msgid "Dismiss"
 msgstr "닫기"
 
+# en-hash: b9987a246a537f4fe86f1f2e3d10dbdb
+msgid "Display"
+msgstr "디스플레이"
+
 # en-hash: 9cbc24d23b943fe4b092e79dd82948e2
 msgid "Display Options"
 msgstr "화면 표시 옵션"
@@ -984,6 +980,10 @@ msgstr "셔플 풀로 다운로드 중..."
 # en-hash: 5d85443302a42d23dfe25406bedec1fe
 msgid "Downloading…"
 msgstr "다운로드 중…"
+
+# en-hash: 66acd9760fd4aac01b746826fc3bdafa
+msgid "Dyslexia"
+msgstr "난독증"
 
 # en-hash: 7dce122004969d56ae2e0245cb754d35
 msgid "Edit"
@@ -1509,10 +1509,6 @@ msgstr "색상 반전 (야간 모드 / 어두운 배경)"
 msgid "It is a truth universally acknowledged, that a single man in possession of a good fortune, must be in want of a wife. However little known the feelings or views of such a man may be on his first entering a neighbourhood, this truth is so well fixed in the minds of the surrounding families, that he is considered the rightful property of some one or other of their daughters."
 msgstr "재산이 많은 독신 남성에게 아내가 필요하다는 것은 누구나 인정하는 진리이다. 이러한 남자가 마을에 처음 들어왔을 때 그의 감정이나 생각이 얼마나 잘 알려져 있지 않든 간에, 이 진리는 주변 가족들의 마음에 잘 잡혀 있어서 그 남자는 자신의 딸들 중 한 명의 정당한 자산으로 여겨진다."
 
-# en-hash: 1d874710ccdcd46b95397049d2e7500c
-msgid "Italic"
-msgstr "기울임"
-
 # en-hash: aaaa3c0a0086a0eedaf3350d3cfe92c1
 msgid "Items per page"
 msgstr "페이지당 항목 수"
@@ -1657,6 +1653,10 @@ msgstr "%s을(를) %s와 매칭했습니다."
 msgid "Matched repo: %s/%s"
 msgstr "매칭된 저장소: %s/%s"
 
+# en-hash: a94230457aad334d969176a18f534502
+msgid "Matches any selected"
+msgstr "선택한 항목 중 하나"
+
 # en-hash: 922a14659fff965e2ed9254e6de9d00f
 msgid "Matching entries: %s / %s"
 msgstr "매칭 항목: %s / %s"
@@ -1776,10 +1776,6 @@ msgstr "인기순"
 # en-hash: e7fe7f09186cbca01bbda9c023027023
 msgid "Multiple custom plugin folders are configured. Where should this plugin be installed?"
 msgstr "여러 사용자 지정 플러그인 폴더가 설정되어 있습니다. 이 플러그인을 어디에 설치하시겠습니까?"
-
-# en-hash: 874c91d588a23aa16d34c62250481335
-msgid "Must include all selected"
-msgstr "선택한 항목을 모두 포함해야 함"
 
 # en-hash: 429f906fb5968bf47bd968b21a388c4a
 msgid "Must support all selected"
@@ -2305,10 +2301,6 @@ msgstr "카탈로그 새로고침 중…"
 msgid "Refreshing…"
 msgstr "새로고침 중…"
 
-# en-hash: d2203cb1237cb6460cbad94564e39345
-msgid "Regular"
-msgstr "보통"
-
 # en-hash: b437e453bf9e4e455cf25804ea74d071
 msgid "Reinstall"
 msgstr "재설치"
@@ -2481,6 +2473,10 @@ msgstr "복원: %s"
 msgid "Sample Text"
 msgstr "샘플 텍스트"
 
+# en-hash: 880b250cdda1114942fc55236e4cafa2
+msgid "Sans-serif"
+msgstr "산세리프"
+
 # en-hash: c9cc8cce247e49bae79f15173ce97354
 msgid "Save"
 msgstr "저장"
@@ -2605,6 +2601,10 @@ msgstr "매칭할 플러그인 선택"
 msgid "Select repository"
 msgstr "저장소 선택"
 
+# en-hash: 459d24b63e5a5fda317e0ae30e044e04
+msgid "Serif"
+msgstr "세리프"
+
 # en-hash: 5d5b78699e57104f2fa03bbdf7b9197b
 msgid "Set"
 msgstr "설정"
@@ -2681,6 +2681,10 @@ msgstr "단일"
 msgid "Single Wallpaper"
 msgstr "단일 배경화면"
 
+# en-hash: 922c9e2d8e65fc1b5dc278703d38f01a
+msgid "Slab serif"
+msgstr "슬랩 세리프"
+
 # en-hash: 199a73d4643754477ed833ee6a6959ba
 msgid "Snooze Options"
 msgstr "다시 알림 옵션"
@@ -2753,6 +2757,10 @@ msgstr "정렬"
 msgid "Sources"
 msgstr "소스"
 
+# en-hash: 71bf3ee6ed8ea5fa302613b93c04222f
+msgid "Speed-reading"
+msgstr "속독"
+
 # en-hash: fa3aff3c185c6dc7754235f397c2099a
 msgid "Stable"
 msgstr "안정판"
@@ -2820,14 +2828,6 @@ msgstr "Storefront: 열기"
 # en-hash: dd2d866df5da52a1aed8e63192026530
 msgid "Stretch image to fill entire screen"
 msgstr "화면 전체에 맞춰 이미지 늘리기"
-
-# en-hash: a2af7968373489748ae4a88c961e5b4d
-msgid "Style: "
-msgstr "스타일: "
-
-# en-hash: 9645dc2fadefe77b7b72bd9b5d54282c
-msgid "Styles included"
-msgstr "포함된 스타일"
 
 # en-hash: 7325cff6f2242547800514ad8720bbfe
 msgid "Submit your own"

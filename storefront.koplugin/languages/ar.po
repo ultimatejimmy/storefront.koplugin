@@ -333,14 +333,6 @@ msgstr "تم تطبيق المخطط: %d مثبّت، %d فاشل."
 msgid "Blueprints"
 msgstr "المخططات"
 
-# en-hash: 114c3050111d8b8ddd830b99ccebd246
-msgid "Bold"
-msgstr "غامق"
-
-# en-hash: dd3171c39d2b99c458c31ba1fd567a32
-msgid "Bold italic"
-msgstr "غامق مائل"
-
 # en-hash: 03ea37a723d863ca6c1918209c5c1a6f
 msgid "Book Cover"
 msgstr "غلاف الكتاب"
@@ -873,6 +865,10 @@ msgstr "معطل"
 msgid "Dismiss"
 msgstr "تجاهل"
 
+# en-hash: b9987a246a537f4fe86f1f2e3d10dbdb
+msgid "Display"
+msgstr "للعناوين"
+
 # en-hash: 9cbc24d23b943fe4b092e79dd82948e2
 msgid "Display Options"
 msgstr "خيارات العرض"
@@ -984,6 +980,10 @@ msgstr "جارٍ التنزيل إلى مجموعة التبديل..."
 # en-hash: 5d85443302a42d23dfe25406bedec1fe
 msgid "Downloading…"
 msgstr "جاري التنزيل…"
+
+# en-hash: 66acd9760fd4aac01b746826fc3bdafa
+msgid "Dyslexia"
+msgstr "عسر القراءة"
 
 # en-hash: 7dce122004969d56ae2e0245cb754d35
 msgid "Edit"
@@ -1509,10 +1509,6 @@ msgstr "عكس الألوان (الوضع الليلي / خلفية داكنة)"
 msgid "It is a truth universally acknowledged, that a single man in possession of a good fortune, must be in want of a wife. However little known the feelings or views of such a man may be on his first entering a neighbourhood, this truth is so well fixed in the minds of the surrounding families, that he is considered the rightful property of some one or other of their daughters."
 msgstr "إنها حقيقة معترف بها عالمياً، أن الرجل الأعزب الذي يملك ثروة جيدة لا بد أنه يبحث عن زوجة."
 
-# en-hash: 1d874710ccdcd46b95397049d2e7500c
-msgid "Italic"
-msgstr "مائل"
-
 # en-hash: aaaa3c0a0086a0eedaf3350d3cfe92c1
 msgid "Items per page"
 msgstr "العناصر في الصفحة"
@@ -1657,6 +1653,10 @@ msgstr "تمت مطابقة %s مع %s."
 msgid "Matched repo: %s/%s"
 msgstr "المستودع المطابق: %s/%s"
 
+# en-hash: a94230457aad334d969176a18f534502
+msgid "Matches any selected"
+msgstr "يطابق أيًا من المحدد"
+
 # en-hash: 922a14659fff965e2ed9254e6de9d00f
 msgid "Matching entries: %s / %s"
 msgstr "المدخلات المطابقة: %s / %s"
@@ -1776,10 +1776,6 @@ msgstr "الأكثر شعبية"
 # en-hash: e7fe7f09186cbca01bbda9c023027023
 msgid "Multiple custom plugin folders are configured. Where should this plugin be installed?"
 msgstr "تم تكوين مجلدات إضافات مخصصة متعددة. أين ينبغي تثبيت هذه الإضافة؟"
-
-# en-hash: 874c91d588a23aa16d34c62250481335
-msgid "Must include all selected"
-msgstr "يجب أن يتضمن كل المحدد"
 
 # en-hash: 429f906fb5968bf47bd968b21a388c4a
 msgid "Must support all selected"
@@ -2305,10 +2301,6 @@ msgstr "جاري تحديث الفهرس…"
 msgid "Refreshing…"
 msgstr "جاري التحديث…"
 
-# en-hash: d2203cb1237cb6460cbad94564e39345
-msgid "Regular"
-msgstr "عادي"
-
 # en-hash: b437e453bf9e4e455cf25804ea74d071
 msgid "Reinstall"
 msgstr "إعادة التثبيت"
@@ -2481,6 +2473,10 @@ msgstr "استعادة: %s"
 msgid "Sample Text"
 msgstr "نص تجريبي"
 
+# en-hash: 880b250cdda1114942fc55236e4cafa2
+msgid "Sans-serif"
+msgstr "بدون خطوط"
+
 # en-hash: c9cc8cce247e49bae79f15173ce97354
 msgid "Save"
 msgstr "حفظ"
@@ -2605,6 +2601,10 @@ msgstr "حدد إضافة لمطابقتها"
 msgid "Select repository"
 msgstr "حدد المستودع"
 
+# en-hash: 459d24b63e5a5fda317e0ae30e044e04
+msgid "Serif"
+msgstr "بخطوط"
+
 # en-hash: 5d5b78699e57104f2fa03bbdf7b9197b
 msgid "Set"
 msgstr "تعيين"
@@ -2681,6 +2681,10 @@ msgstr "فردي"
 msgid "Single Wallpaper"
 msgstr "خلفية مفردة"
 
+# en-hash: 922c9e2d8e65fc1b5dc278703d38f01a
+msgid "Slab serif"
+msgstr "شريحي"
+
 # en-hash: 199a73d4643754477ed833ee6a6959ba
 msgid "Snooze Options"
 msgstr "خيارات التأجيل"
@@ -2753,6 +2757,10 @@ msgstr "الفرز"
 msgid "Sources"
 msgstr "المصادر"
 
+# en-hash: 71bf3ee6ed8ea5fa302613b93c04222f
+msgid "Speed-reading"
+msgstr "القراءة السريعة"
+
 # en-hash: fa3aff3c185c6dc7754235f397c2099a
 msgid "Stable"
 msgstr "مستقر"
@@ -2820,14 +2828,6 @@ msgstr "متجر الإضافات: فتح"
 # en-hash: dd2d866df5da52a1aed8e63192026530
 msgid "Stretch image to fill entire screen"
 msgstr "تمديد الصورة لملء الشاشة بالكامل"
-
-# en-hash: a2af7968373489748ae4a88c961e5b4d
-msgid "Style: "
-msgstr "النمط: "
-
-# en-hash: 9645dc2fadefe77b7b72bd9b5d54282c
-msgid "Styles included"
-msgstr "الأنماط المضمّنة"
 
 # en-hash: 7325cff6f2242547800514ad8720bbfe
 msgid "Submit your own"

@@ -251,12 +251,6 @@ msgstr "Blueprint applied: %d installed, %d failed."
 msgid "Blueprints"
 msgstr "Blueprints"
 
-msgid "Bold"
-msgstr "Bold"
-
-msgid "Bold italic"
-msgstr "Bold italic"
-
 msgid "Book Cover"
 msgstr "Book Cover"
 
@@ -656,6 +650,9 @@ msgstr "Disabled"
 msgid "Dismiss"
 msgstr "Dismiss"
 
+msgid "Display"
+msgstr "Display"
+
 msgid "Display Options"
 msgstr "Display Options"
 
@@ -739,6 +736,9 @@ msgstr "Downloading to shuffle pool..."
 
 msgid "Downloading…"
 msgstr "Downloading…"
+
+msgid "Dyslexia"
+msgstr "Dyslexia"
 
 msgid "Edit"
 msgstr "Edit"
@@ -1133,9 +1133,6 @@ msgstr "Invert colors (night mode/dark background)"
 msgid "It is a truth universally acknowledged, that a single man in possession of a good fortune, must be in want of a wife. However little known the feelings or views of such a man may be on his first entering a neighbourhood, this truth is so well fixed in the minds of the surrounding families, that he is considered the rightful property of some one or other of their daughters."
 msgstr "It is a truth universally acknowledged, that a single man in possession of a good fortune, must be in want of a wife. However little known the feelings or views of such a man may be on his first entering a neighbourhood, this truth is so well fixed in the minds of the surrounding families, that he is considered the rightful property of some one or other of their daughters."
 
-msgid "Italic"
-msgstr "Italic"
-
 msgid "Items per page"
 msgstr "Items per page"
 
@@ -1244,6 +1241,9 @@ msgstr "Matched %s with %s."
 msgid "Matched repo: %s/%s"
 msgstr "Matched repo: %s/%s"
 
+msgid "Matches any selected"
+msgstr "Matches any selected"
+
 msgid "Matching entries: %s / %s"
 msgstr "Matching entries: %s / %s"
 
@@ -1333,9 +1333,6 @@ msgstr "Most Popular"
 
 msgid "Multiple custom plugin folders are configured. Where should this plugin be installed?"
 msgstr "Multiple custom plugin folders are configured. Where should this plugin be installed?"
-
-msgid "Must include all selected"
-msgstr "Must include all selected"
 
 msgid "Must support all selected"
 msgstr "Must support all selected"
@@ -1730,9 +1727,6 @@ msgstr "Refreshing catalog…"
 msgid "Refreshing…"
 msgstr "Refreshing…"
 
-msgid "Regular"
-msgstr "Regular"
-
 msgid "Reinstall"
 msgstr "Reinstall"
 
@@ -1862,6 +1856,9 @@ msgstr "Restore: %s"
 msgid "Sample Text"
 msgstr "Sample Text"
 
+msgid "Sans-serif"
+msgstr "Sans-serif"
+
 msgid "Save"
 msgstr "Save"
 
@@ -1955,6 +1952,9 @@ msgstr "Select plugin to match"
 msgid "Select repository"
 msgstr "Select repository"
 
+msgid "Serif"
+msgstr "Serif"
+
 msgid "Set"
 msgstr "Set"
 
@@ -2012,6 +2012,9 @@ msgstr "Single"
 msgid "Single Wallpaper"
 msgstr "Single Wallpaper"
 
+msgid "Slab serif"
+msgstr "Slab serif"
+
 msgid "Snooze Options"
 msgstr "Snooze Options"
 
@@ -2066,6 +2069,9 @@ msgstr "Sorting"
 msgid "Sources"
 msgstr "Sources"
 
+msgid "Speed-reading"
+msgstr "Speed-reading"
+
 msgid "Stable"
 msgstr "Stable"
 
@@ -2116,12 +2122,6 @@ msgstr "Storefront: Open"
 
 msgid "Stretch image to fill entire screen"
 msgstr "Stretch image to fill entire screen"
-
-msgid "Style: "
-msgstr "Style: "
-
-msgid "Styles included"
-msgstr "Styles included"
 
 msgid "Submit your own"
 msgstr "Submit your own"

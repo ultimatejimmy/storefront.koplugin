@@ -333,14 +333,6 @@ msgstr "蓝图应用完成：已安装 %d 个，失败 %d 个。"
 msgid "Blueprints"
 msgstr "蓝图"
 
-# en-hash: 114c3050111d8b8ddd830b99ccebd246
-msgid "Bold"
-msgstr "粗体"
-
-# en-hash: dd3171c39d2b99c458c31ba1fd567a32
-msgid "Bold italic"
-msgstr "粗斜体"
-
 # en-hash: 03ea37a723d863ca6c1918209c5c1a6f
 msgid "Book Cover"
 msgstr "图书封面"
@@ -873,6 +865,10 @@ msgstr "已禁用"
 msgid "Dismiss"
 msgstr "忽略"
 
+# en-hash: b9987a246a537f4fe86f1f2e3d10dbdb
+msgid "Display"
+msgstr "展示"
+
 # en-hash: 9cbc24d23b943fe4b092e79dd82948e2
 msgid "Display Options"
 msgstr "显示选项"
@@ -984,6 +980,10 @@ msgstr "正在下载至随机轮换池..."
 # en-hash: 5d85443302a42d23dfe25406bedec1fe
 msgid "Downloading…"
 msgstr "正在下载…"
+
+# en-hash: 66acd9760fd4aac01b746826fc3bdafa
+msgid "Dyslexia"
+msgstr "阅读障碍"
 
 # en-hash: 7dce122004969d56ae2e0245cb754d35
 msgid "Edit"
@@ -1509,10 +1509,6 @@ msgstr "反转颜色（夜间模式 / 深色背景）"
 msgid "It is a truth universally acknowledged, that a single man in possession of a good fortune, must be in want of a wife. However little known the feelings or views of such a man may be on his first entering a neighbourhood, this truth is so well fixed in the minds of the surrounding families, that he is considered the rightful property of some one or other of their daughters."
 msgstr "凡是有钱的单身汉，总想娶位太太，这已经成了一条条公认的真理。"
 
-# en-hash: 1d874710ccdcd46b95397049d2e7500c
-msgid "Italic"
-msgstr "斜体"
-
 # en-hash: aaaa3c0a0086a0eedaf3350d3cfe92c1
 msgid "Items per page"
 msgstr "每页显示项数"
@@ -1657,6 +1653,10 @@ msgstr "已将 %s 与 %s 匹配。"
 msgid "Matched repo: %s/%s"
 msgstr "已匹配仓库：%s/%s"
 
+# en-hash: a94230457aad334d969176a18f534502
+msgid "Matches any selected"
+msgstr "匹配任一选中项"
+
 # en-hash: 922a14659fff965e2ed9254e6de9d00f
 msgid "Matching entries: %s / %s"
 msgstr "匹配条目：%s / %s"
@@ -1776,10 +1776,6 @@ msgstr "最受欢迎"
 # en-hash: e7fe7f09186cbca01bbda9c023027023
 msgid "Multiple custom plugin folders are configured. Where should this plugin be installed?"
 msgstr "配置了多个自定义插件文件夹。该插件应安装到何处？"
-
-# en-hash: 874c91d588a23aa16d34c62250481335
-msgid "Must include all selected"
-msgstr "必须包含所有选中项"
 
 # en-hash: 429f906fb5968bf47bd968b21a388c4a
 msgid "Must support all selected"
@@ -2305,10 +2301,6 @@ msgstr "正在刷新目录…"
 msgid "Refreshing…"
 msgstr "正在刷新…"
 
-# en-hash: d2203cb1237cb6460cbad94564e39345
-msgid "Regular"
-msgstr "常规"
-
 # en-hash: b437e453bf9e4e455cf25804ea74d071
 msgid "Reinstall"
 msgstr "重新安装"
@@ -2481,6 +2473,10 @@ msgstr "还原：%s"
 msgid "Sample Text"
 msgstr "示例文本"
 
+# en-hash: 880b250cdda1114942fc55236e4cafa2
+msgid "Sans-serif"
+msgstr "无衬线"
+
 # en-hash: c9cc8cce247e49bae79f15173ce97354
 msgid "Save"
 msgstr "保存"
@@ -2605,6 +2601,10 @@ msgstr "选择要匹配的插件"
 msgid "Select repository"
 msgstr "选择仓库"
 
+# en-hash: 459d24b63e5a5fda317e0ae30e044e04
+msgid "Serif"
+msgstr "衬线"
+
 # en-hash: 5d5b78699e57104f2fa03bbdf7b9197b
 msgid "Set"
 msgstr "设置"
@@ -2681,6 +2681,10 @@ msgstr "单张"
 msgid "Single Wallpaper"
 msgstr "单张壁纸"
 
+# en-hash: 922c9e2d8e65fc1b5dc278703d38f01a
+msgid "Slab serif"
+msgstr "粗衬线"
+
 # en-hash: 199a73d4643754477ed833ee6a6959ba
 msgid "Snooze Options"
 msgstr "稍后提醒选项"
@@ -2753,6 +2757,10 @@ msgstr "排序"
 msgid "Sources"
 msgstr "来源"
 
+# en-hash: 71bf3ee6ed8ea5fa302613b93c04222f
+msgid "Speed-reading"
+msgstr "速读"
+
 # en-hash: fa3aff3c185c6dc7754235f397c2099a
 msgid "Stable"
 msgstr "稳定版"
@@ -2820,14 +2828,6 @@ msgstr "Storefront：打开"
 # en-hash: dd2d866df5da52a1aed8e63192026530
 msgid "Stretch image to fill entire screen"
 msgstr "拉伸图片以铺满全屏"
-
-# en-hash: a2af7968373489748ae4a88c961e5b4d
-msgid "Style: "
-msgstr "样式： "
-
-# en-hash: 9645dc2fadefe77b7b72bd9b5d54282c
-msgid "Styles included"
-msgstr "包含的样式"
 
 # en-hash: 7325cff6f2242547800514ad8720bbfe
 msgid "Submit your own"

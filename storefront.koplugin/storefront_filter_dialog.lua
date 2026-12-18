@@ -473,8 +473,8 @@ function StorefrontFilterDialog.showInstalledFilter(arg1, arg2)
     refresh()
 end
 
--- Fonts tab: options for the catalog's `scripts` / `styles` fields. Keys match the
--- catalog; labels are resolved when called so they follow the UI language.
+-- Fonts tab filter options. Keys match the catalog's `scripts` field and its
+-- lower-cased categories; labels are resolved when called so they follow the UI language.
 function StorefrontFilterDialog.fontScriptOptions()
     return {
         { key = "cyrillic", label = _("Cyrillic") },
@@ -485,12 +485,14 @@ function StorefrontFilterDialog.fontScriptOptions()
     }
 end
 
-function StorefrontFilterDialog.fontStyleOptions()
+function StorefrontFilterDialog.fontCategoryOptions()
     return {
-        { key = "regular", label = _("Regular") },
-        { key = "bold", label = _("Bold") },
-        { key = "italic", label = _("Italic") },
-        { key = "bolditalic", label = _("Bold italic") },
+        { key = "serif", label = _("Serif") },
+        { key = "sans-serif", label = _("Sans-serif") },
+        { key = "display", label = _("Display") },
+        { key = "dyslexia", label = _("Dyslexia") },
+        { key = "slab serif", label = _("Slab serif") },
+        { key = "speed-reading", label = _("Speed-reading") },
     }
 end
 
@@ -886,28 +888,9 @@ function StorefrontFilterDialog.showCatalogFilter(arg1, arg2)
         table.insert(content_vg, create_section_header(_("Filters")))
 
         if state.tab == "Fonts" or state.kind == "font" then
-            local cat_presets = { "all", "serif", "sans-serif", "display", "dyslexia", "slab serif" }
-            local cur_cat = state.font_category or "all"
-            local cat_label = (cur_cat == "all") and _("All") or cur_cat:lower()
-            local cat_widget = TextWidget:new{
-                text = cat_label,
-                face = Font:getFace("cfont", subtext_font_size),
-                fgcolor = storefront_theme.color_label_dim,
-            }
-            table.insert(content_vg, create_setting_row(_("Font style"), cat_widget, function()
-                local next_cat = "all"
-                for idx, c in ipairs(cat_presets) do
-                    if cur_cat:lower() == c:lower() then
-                        next_cat = cat_presets[(idx % #cat_presets) + 1]
-                        break
-                    end
-                end
-                state.font_category = next_cat
-                refresh()
-            end))
-
-            -- Language support and included styles come from the fonts catalog
-            -- (computed from each font's files), so they never need hand-tagging.
+            -- Checkbox lists: Font style matches ANY ticked category (a font mostly has
+            -- one), Language needs ALL ticked scripts. Language support comes from the
+            -- fonts catalog (computed from each font's files), so it needs no hand-tagging.
             local function checklist_row(title, hint, options, key)
                 local widget = TextWidget:new{
                     text = StorefrontFilterDialog.summarizeSelection(state[key], options),
@@ -921,10 +904,10 @@ function StorefrontFilterDialog.showCatalogFilter(arg1, arg2)
                     end)
                 end))
             end
+            checklist_row(_("Font style"), _("Matches any selected"),
+                StorefrontFilterDialog.fontCategoryOptions(), "font_categories")
             checklist_row(_("Language"), _("Must support all selected"),
                 StorefrontFilterDialog.fontScriptOptions(), "font_scripts")
-            checklist_row(_("Styles included"), _("Must include all selected"),
-                StorefrontFilterDialog.fontStyleOptions(), "font_styles")
         end
 
         -- Min. stars row (presets: 0 -> 10 -> 50 -> 100 -> 500 -> 1000 -> 0)
@@ -977,9 +960,8 @@ function StorefrontFilterDialog.showCatalogFilter(arg1, arg2)
         table.insert(content_vg, create_setting_row(_("Reset filters"), reset_widget, function()
             state.search_text = ""
             state.owner = ""
-            state.font_category = "all"
+            state.font_categories = {}
             state.font_scripts = {}
-            state.font_styles = {}
             state.min_stars = 0
             state.sort_mode = (state.tab == "Fonts" or state.kind == "font") and "downloads_desc" or "stars_desc"
             state.page = 1

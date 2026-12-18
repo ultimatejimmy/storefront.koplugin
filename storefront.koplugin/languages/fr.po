@@ -333,14 +333,6 @@ msgstr "Modèle appliqué : %d installés, %d échecs."
 msgid "Blueprints"
 msgstr "Modèles"
 
-# en-hash: 114c3050111d8b8ddd830b99ccebd246
-msgid "Bold"
-msgstr "Gras"
-
-# en-hash: dd3171c39d2b99c458c31ba1fd567a32
-msgid "Bold italic"
-msgstr "Gras italique"
-
 # en-hash: 03ea37a723d863ca6c1918209c5c1a6f
 msgid "Book Cover"
 msgstr "Couverture du livre"
@@ -873,6 +865,10 @@ msgstr "Désactivé"
 msgid "Dismiss"
 msgstr "Ignorer"
 
+# en-hash: b9987a246a537f4fe86f1f2e3d10dbdb
+msgid "Display"
+msgstr "Display"
+
 # en-hash: 9cbc24d23b943fe4b092e79dd82948e2
 msgid "Display Options"
 msgstr "Options d'affichage"
@@ -984,6 +980,10 @@ msgstr "Téléchargement dans le dossier aléatoire..."
 # en-hash: 5d85443302a42d23dfe25406bedec1fe
 msgid "Downloading…"
 msgstr "Téléchargement…"
+
+# en-hash: 66acd9760fd4aac01b746826fc3bdafa
+msgid "Dyslexia"
+msgstr "Dyslexie"
 
 # en-hash: 7dce122004969d56ae2e0245cb754d35
 msgid "Edit"
@@ -1509,10 +1509,6 @@ msgstr "Inverser les couleurs (mode nuit / fond sombre)"
 msgid "It is a truth universally acknowledged, that a single man in possession of a good fortune, must be in want of a wife. However little known the feelings or views of such a man may be on his first entering a neighbourhood, this truth is so well fixed in the minds of the surrounding families, that he is considered the rightful property of some one or other of their daughters."
 msgstr "C'est une vérité universellement reconnue qu'un célibataire pourvu d'une belle fortune doit avoir besoin d'une épouse. Si peu connus que soient les sentiments ou les vues d'un tel homme à son arrivée dans un voisinage, cette vérité est si bien fixée dans l'esprit des familles environnantes qu'ils le considèrent comme la propriété légitime de l'une ou l'autre de leurs filles."
 
-# en-hash: 1d874710ccdcd46b95397049d2e7500c
-msgid "Italic"
-msgstr "Italique"
-
 # en-hash: aaaa3c0a0086a0eedaf3350d3cfe92c1
 msgid "Items per page"
 msgstr "Éléments par page"
@@ -1657,6 +1653,10 @@ msgstr "Associé %s avec %s."
 msgid "Matched repo: %s/%s"
 msgstr "Dépôt associé : %s/%s"
 
+# en-hash: a94230457aad334d969176a18f534502
+msgid "Matches any selected"
+msgstr "Correspond à l'un des choix"
+
 # en-hash: 922a14659fff965e2ed9254e6de9d00f
 msgid "Matching entries: %s / %s"
 msgstr "Entrées correspondantes : %s / %s"
@@ -1776,10 +1776,6 @@ msgstr "Plus populaires"
 # en-hash: e7fe7f09186cbca01bbda9c023027023
 msgid "Multiple custom plugin folders are configured. Where should this plugin be installed?"
 msgstr "Plusieurs dossiers de plugins personnalisés sont configurés. Où installer ce plugin ?"
-
-# en-hash: 874c91d588a23aa16d34c62250481335
-msgid "Must include all selected"
-msgstr "Doit inclure toute la sélection"
 
 # en-hash: 429f906fb5968bf47bd968b21a388c4a
 msgid "Must support all selected"
@@ -2305,10 +2301,6 @@ msgstr "Actualisation du catalogue…"
 msgid "Refreshing…"
 msgstr "Rafraîchissement…"
 
-# en-hash: d2203cb1237cb6460cbad94564e39345
-msgid "Regular"
-msgstr "Normal"
-
 # en-hash: b437e453bf9e4e455cf25804ea74d071
 msgid "Reinstall"
 msgstr "Réinstaller"
@@ -2481,6 +2473,10 @@ msgstr "Restaurer : %s"
 msgid "Sample Text"
 msgstr "Extrait"
 
+# en-hash: 880b250cdda1114942fc55236e4cafa2
+msgid "Sans-serif"
+msgstr "Sans-serif"
+
 # en-hash: c9cc8cce247e49bae79f15173ce97354
 msgid "Save"
 msgstr "Enregistrer"
@@ -2605,6 +2601,10 @@ msgstr "Sélectionner le plugin à associer"
 msgid "Select repository"
 msgstr "Sélectionner un dépôt"
 
+# en-hash: 459d24b63e5a5fda317e0ae30e044e04
+msgid "Serif"
+msgstr "Serif"
+
 # en-hash: 5d5b78699e57104f2fa03bbdf7b9197b
 msgid "Set"
 msgstr "Définir"
@@ -2681,6 +2681,10 @@ msgstr "Unique"
 msgid "Single Wallpaper"
 msgstr "Fond d'écran unique"
 
+# en-hash: 922c9e2d8e65fc1b5dc278703d38f01a
+msgid "Slab serif"
+msgstr "Slab serif"
+
 # en-hash: 199a73d4643754477ed833ee6a6959ba
 msgid "Snooze Options"
 msgstr "Options de report"
@@ -2753,6 +2757,10 @@ msgstr "Tri"
 msgid "Sources"
 msgstr "Sources"
 
+# en-hash: 71bf3ee6ed8ea5fa302613b93c04222f
+msgid "Speed-reading"
+msgstr "Lecture rapide"
+
 # en-hash: fa3aff3c185c6dc7754235f397c2099a
 msgid "Stable"
 msgstr "Stable"
@@ -2820,14 +2828,6 @@ msgstr "Boutique : Ouvrir"
 # en-hash: dd2d866df5da52a1aed8e63192026530
 msgid "Stretch image to fill entire screen"
 msgstr "Étirer l'image sur tout l'écran"
-
-# en-hash: a2af7968373489748ae4a88c961e5b4d
-msgid "Style: "
-msgstr "Style : "
-
-# en-hash: 9645dc2fadefe77b7b72bd9b5d54282c
-msgid "Styles included"
-msgstr "Styles inclus"
 
 # en-hash: 7325cff6f2242547800514ad8720bbfe
 msgid "Submit your own"

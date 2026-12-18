@@ -333,14 +333,6 @@ msgstr "Blueprint toegepast: %d geïnstalleerd, %d mislukt."
 msgid "Blueprints"
 msgstr "Blauwdrukken"
 
-# en-hash: 114c3050111d8b8ddd830b99ccebd246
-msgid "Bold"
-msgstr "Vet"
-
-# en-hash: dd3171c39d2b99c458c31ba1fd567a32
-msgid "Bold italic"
-msgstr "Vet cursief"
-
 # en-hash: 03ea37a723d863ca6c1918209c5c1a6f
 msgid "Book Cover"
 msgstr "Boekomslag"
@@ -873,6 +865,10 @@ msgstr "Uitgeschakeld"
 msgid "Dismiss"
 msgstr "Negeren"
 
+# en-hash: b9987a246a537f4fe86f1f2e3d10dbdb
+msgid "Display"
+msgstr "Display"
+
 # en-hash: 9cbc24d23b943fe4b092e79dd82948e2
 msgid "Display Options"
 msgstr "Weergaveopties"
@@ -984,6 +980,10 @@ msgstr "Downloaden naar shufflepool..."
 # en-hash: 5d85443302a42d23dfe25406bedec1fe
 msgid "Downloading…"
 msgstr "Bezig met downloaden…"
+
+# en-hash: 66acd9760fd4aac01b746826fc3bdafa
+msgid "Dyslexia"
+msgstr "Dyslexie"
 
 # en-hash: 7dce122004969d56ae2e0245cb754d35
 msgid "Edit"
@@ -1509,10 +1509,6 @@ msgstr "Kleuren omkeren (nachtmodus / donkere achtergrond)"
 msgid "It is a truth universally acknowledged, that a single man in possession of a good fortune, must be in want of a wife. However little known the feelings or views of such a man may be on his first entering a neighbourhood, this truth is so well fixed in the minds of the surrounding families, that he is considered the rightful property of some one or other of their daughters."
 msgstr "Het is een algemeen erkende waarheid dat een alleenstaande man met een aanzienlijk vermogen behoefte moet hebben aan een echtgenote."
 
-# en-hash: 1d874710ccdcd46b95397049d2e7500c
-msgid "Italic"
-msgstr "Cursief"
-
 # en-hash: aaaa3c0a0086a0eedaf3350d3cfe92c1
 msgid "Items per page"
 msgstr "Items per pagina"
@@ -1657,6 +1653,10 @@ msgstr "Gekoppeld %s met %s."
 msgid "Matched repo: %s/%s"
 msgstr "Gekoppelde repo: %s/%s"
 
+# en-hash: a94230457aad334d969176a18f534502
+msgid "Matches any selected"
+msgstr "Komt overeen met een van de gekozen"
+
 # en-hash: 922a14659fff965e2ed9254e6de9d00f
 msgid "Matching entries: %s / %s"
 msgstr "Overeenkomende items: %s / %s"
@@ -1776,10 +1776,6 @@ msgstr "Meest populair"
 # en-hash: e7fe7f09186cbca01bbda9c023027023
 msgid "Multiple custom plugin folders are configured. Where should this plugin be installed?"
 msgstr "Er zijn meerdere aangepaste plugin-mappen geconfigureerd. Waar moet deze plugin worden geïnstalleerd?"
-
-# en-hash: 874c91d588a23aa16d34c62250481335
-msgid "Must include all selected"
-msgstr "Moet alle geselecteerde bevatten"
 
 # en-hash: 429f906fb5968bf47bd968b21a388c4a
 msgid "Must support all selected"
@@ -2305,10 +2301,6 @@ msgstr "Catalogus verversen…"
 msgid "Refreshing…"
 msgstr "Vernieuwen…"
 
-# en-hash: d2203cb1237cb6460cbad94564e39345
-msgid "Regular"
-msgstr "Normaal"
-
 # en-hash: b437e453bf9e4e455cf25804ea74d071
 msgid "Reinstall"
 msgstr "Herinstalleren"
@@ -2481,6 +2473,10 @@ msgstr "Herstellen: %s"
 msgid "Sample Text"
 msgstr "Voorbeeldtekst"
 
+# en-hash: 880b250cdda1114942fc55236e4cafa2
+msgid "Sans-serif"
+msgstr "Sans-serif"
+
 # en-hash: c9cc8cce247e49bae79f15173ce97354
 msgid "Save"
 msgstr "Opslaan"
@@ -2605,6 +2601,10 @@ msgstr "Selecteer plugin om te koppelen"
 msgid "Select repository"
 msgstr "Selecteer repository"
 
+# en-hash: 459d24b63e5a5fda317e0ae30e044e04
+msgid "Serif"
+msgstr "Serif"
+
 # en-hash: 5d5b78699e57104f2fa03bbdf7b9197b
 msgid "Set"
 msgstr "Instellen"
@@ -2681,6 +2681,10 @@ msgstr "Enkel"
 msgid "Single Wallpaper"
 msgstr "Enkele achtergrond"
 
+# en-hash: 922c9e2d8e65fc1b5dc278703d38f01a
+msgid "Slab serif"
+msgstr "Slab serif"
+
 # en-hash: 199a73d4643754477ed833ee6a6959ba
 msgid "Snooze Options"
 msgstr "Sluimeropties"
@@ -2753,6 +2757,10 @@ msgstr "Sorteren"
 msgid "Sources"
 msgstr "Bronnen"
 
+# en-hash: 71bf3ee6ed8ea5fa302613b93c04222f
+msgid "Speed-reading"
+msgstr "Snellezen"
+
 # en-hash: fa3aff3c185c6dc7754235f397c2099a
 msgid "Stable"
 msgstr "Stabiel"
@@ -2820,14 +2828,6 @@ msgstr "Storefront: Openen"
 # en-hash: dd2d866df5da52a1aed8e63192026530
 msgid "Stretch image to fill entire screen"
 msgstr "Afbeelding schermvullend uitrekken"
-
-# en-hash: a2af7968373489748ae4a88c961e5b4d
-msgid "Style: "
-msgstr "Stijl: "
-
-# en-hash: 9645dc2fadefe77b7b72bd9b5d54282c
-msgid "Styles included"
-msgstr "Inbegrepen stijlen"
 
 # en-hash: 7325cff6f2242547800514ad8720bbfe
 msgid "Submit your own"

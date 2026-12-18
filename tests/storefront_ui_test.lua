@@ -974,42 +974,51 @@ if ok_browser then
         check("0-star fork is filtered out by default", result, false)
         check("Normal repo passes general filters", MainStorefront:matchesGeneralFilters(test_repo_stars, {}), true)
 
-        -- Fonts: language support and styles-included filters (catalog `scripts` / `styles`).
+        -- Fonts: language and font-style (category) checkbox filters.
         -- Scoped in a block: this chunk is near LuaJIT's 200-locals limit.
         do
-        local cyr_full = { name = "cyr-full", kind = "font", stars = 100,
-            scripts = { "latin", "cyrillic" }, styles = { "regular", "bold", "italic", "bolditalic" } }
-        local latin_reg = { name = "latin-reg", kind = "font", stars = 100,
-            scripts = { "latin" }, styles = { "regular" } }
+        local cyr_serif = { name = "cyr-serif", kind = "font", stars = 100, category = "Serif",
+            scripts = { "latin", "cyrillic" } }
+        local latin_sans = { name = "latin-sans", kind = "font", stars = 100, category = "Sans-Serif",
+            scripts = { "latin" } }
         local old_cache = { name = "old-cache", kind = "font", stars = 100 }
         local nested = { name = "nested", kind = "font", stars = 100,
-            data = { scripts = { "greek" }, styles = { "regular", "bold" } } }
-        check("Language filter keeps fonts that support the script", MainStorefront:matchesGeneralFilters(cyr_full, { font_scripts = { cyrillic = true } }), true)
-        check("Language filter drops fonts without the script", MainStorefront:matchesGeneralFilters(latin_reg, { font_scripts = { cyrillic = true } }), false)
-        check("Empty language set keeps everything", MainStorefront:matchesGeneralFilters(latin_reg, { font_scripts = {} }), true)
-        check("Language filter ignores unchecked entries", MainStorefront:matchesGeneralFilters(latin_reg, { font_scripts = { cyrillic = false } }), true)
-        check("Language filter drops records cached before scripts existed", MainStorefront:matchesGeneralFilters(old_cache, { font_scripts = { cyrillic = true } }), false)
-        check("Language filter reads the raw catalog entry in data", MainStorefront:matchesGeneralFilters(nested, { font_scripts = { greek = true } }), true)
-        check("Several languages need all of them", MainStorefront:matchesGeneralFilters(cyr_full, { font_scripts = { cyrillic = true, greek = true } }), false)
-        check("Several languages pass when the font has all", MainStorefront:matchesGeneralFilters({ kind = "font", stars = 100, scripts = { "latin", "cyrillic", "greek" } }, { font_scripts = { cyrillic = true, greek = true } }), true)
-        check("Styles filter keeps fonts with a real italic", MainStorefront:matchesGeneralFilters(cyr_full, { font_styles = { italic = true } }), true)
-        check("Styles filter drops regular-only fonts", MainStorefront:matchesGeneralFilters(latin_reg, { font_styles = { italic = true } }), false)
-        check("Styles filter keeps fonts with bold", MainStorefront:matchesGeneralFilters(nested, { font_styles = { bold = true } }), true)
-        check("Several styles need all of them", MainStorefront:matchesGeneralFilters(nested, { font_styles = { bold = true, italic = true } }), false)
-        check("All four styles match a full family", MainStorefront:matchesGeneralFilters(cyr_full, { font_styles = { regular = true, bold = true, italic = true, bolditalic = true } }), true)
-        check("Language and styles filters combine", MainStorefront:matchesGeneralFilters(cyr_full, { font_scripts = { cyrillic = true }, font_styles = { bolditalic = true } }), true)
-        check("Combined filters drop when either fails", MainStorefront:matchesGeneralFilters(nested, { font_scripts = { greek = true }, font_styles = { italic = true } }), false)
+            data = { scripts = { "greek" }, category = "Display", categories = { "Display" } } }
+        local fast_dys = { name = "fast-dys", kind = "font", stars = 100, category = "Speed-Reading",
+            data = { categories = { "Speed-Reading", "Dyslexia" } } }
+        local function m(repo, f) return MainStorefront:matchesGeneralFilters(repo, f) end
+        check("Language filter keeps fonts that support the script", m(cyr_serif, { font_scripts = { cyrillic = true } }), true)
+        check("Language filter drops fonts without the script", m(latin_sans, { font_scripts = { cyrillic = true } }), false)
+        check("Empty language set keeps everything", m(latin_sans, { font_scripts = {} }), true)
+        check("Language filter ignores unchecked entries", m(latin_sans, { font_scripts = { cyrillic = false } }), true)
+        check("Language filter drops records cached before scripts existed", m(old_cache, { font_scripts = { cyrillic = true } }), false)
+        check("Language filter reads the raw catalog entry in data", m(nested, { font_scripts = { greek = true } }), true)
+        check("Several languages need all of them", m(cyr_serif, { font_scripts = { cyrillic = true, greek = true } }), false)
+        check("Several languages pass when the font has all", m({ kind = "font", stars = 100, scripts = { "latin", "cyrillic", "greek" } }, { font_scripts = { cyrillic = true, greek = true } }), true)
+        check("Category filter keeps a matching category", m(cyr_serif, { font_categories = { serif = true } }), true)
+        check("Category filter drops other categories", m(latin_sans, { font_categories = { serif = true } }), false)
+        check("Several categories match any of them", m(latin_sans, { font_categories = { serif = true, ["sans-serif"] = true } }), true)
+        check("Category filter reads categories from the raw entry", m(fast_dys, { font_categories = { dyslexia = true } }), true)
+        check("Category filter matches the primary category too", m(fast_dys, { font_categories = { ["speed-reading"] = true } }), true)
+        check("Empty category set keeps everything", m(latin_sans, { font_categories = {} }), true)
+        check("Category and language filters combine", m(cyr_serif, { font_categories = { serif = true }, font_scripts = { cyrillic = true } }), true)
+        check("Combined filters drop when either fails", m(nested, { font_categories = { display = true }, font_scripts = { cyrillic = true } }), false)
         local ok_fd, FD = pcall(require, "storefront_filter_dialog")
         check("Filter dialog module loads", ok_fd, true)
         if ok_fd then
             local script_opts = FD.fontScriptOptions()
             check("Language options cover the catalog's scripts", #script_opts, 5)
-            check("Style options match catalog style keys", FD.fontStyleOptions()[4].key, "bolditalic")
+            check("Category options include speed-reading", FD.fontCategoryOptions()[6].key, "speed-reading")
             check("Empty selection summarizes as Any", FD.summarizeSelection({}, script_opts), "Any")
             check("One selection summarizes by label", FD.summarizeSelection({ greek = true }, script_opts), "Greek")
             check("Two selections list both labels", FD.summarizeSelection({ cyrillic = true, greek = true }, script_opts), "Cyrillic, Greek")
             check("Three selections collapse to first plus count", FD.summarizeSelection({ cyrillic = true, greek = true, vietnamese = true }, script_opts), "Cyrillic (+2)")
         end
+        -- Old saves kept one category string; it becomes a one-entry set.
+        MainStorefront.browser_state = { kind = "font", tab = "Fonts", font_category = "Slab Serif" }
+        local ok_ens = pcall(function() MainStorefront:ensureBrowserState() end)
+        check("ensureBrowserState migrates the old category string", ok_ens and MainStorefront.browser_state.font_categories["slab serif"] == true, true)
+        check("ensureBrowserState drops the old category field", MainStorefront.browser_state.font_category, nil)
         end
 
         package.loaded["storefront_plugin_paths"] = {
