@@ -898,6 +898,13 @@ function StorefrontFilterDialog.showCatalogFilter(arg1, arg2)
                     fgcolor = storefront_theme.color_label_dim,
                 }
                 table.insert(content_vg, create_setting_row(title, widget, function()
+                    -- Close the filter dialog while the checklist is up: left open, its
+                    -- slightly taller frame shows around the checklist as double borders.
+                    -- refresh() rebuilds it when the checklist is dismissed.
+                    if overlay then
+                        UIManager:close(overlay, "ui")
+                        overlay = nil
+                    end
                     showChecklistOverlay(title, hint, options, state[key], function(new_set)
                         state[key] = new_set
                         refresh()
