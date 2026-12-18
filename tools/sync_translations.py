@@ -42,6 +42,7 @@ LANG_NAMES = {
     'tr': 'Turkish',
     'uk': 'Ukrainian',
     'zh_CN': 'Simplified Chinese',
+    'zh_TW': 'Traditional Chinese (Taiwan)',
 }
 
 ALLOWLIST = {
