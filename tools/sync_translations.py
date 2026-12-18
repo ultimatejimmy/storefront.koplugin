@@ -243,6 +243,26 @@ def validate_translations(lang_code, requested, translated):
             errors.append(f"{lang_code}: format specifiers differ for {key!r}")
     return errors
 
+def find_untranslated(en_final, existing_tr, existing_hashes):
+    """Return {key: english} for entries that still need translating.
+
+    A value identical to English is only re-requested when its en-hash is
+    missing or stale. A matching hash means the entry was already synced
+    against the current English, so the English wording was kept on purpose
+    (e.g. a brand or feature name) and must not be machine-translated again.
+    """
+    untranslated = {}
+    for key, en_val in en_final.items():
+        if key in ('', 'language_name'):
+            continue
+        current_val = existing_tr.get(key, "")
+        if current_val == "":
+            untranslated[key] = en_val
+        elif current_val == en_val and key not in ALLOWLIST:
+            if existing_hashes.get(key) != get_md5(en_val):
+                untranslated[key] = en_val
+    return untranslated
+
 def get_gemini_key():
     return os.environ.get("GEMINI_API_KEY")
 
@@ -419,13 +439,7 @@ def sync():
         all_existing_tr[lang_code] = existing_tr
         all_existing_hashes[lang_code] = existing_hashes
 
-        untranslated = {}
-        for key in en_final:
-            if key != 'language_name' and key != "":
-                current_val = existing_tr.get(key, "")
-                en_val = en_final.get(key, "")
-                if current_val == "" or (current_val == en_val and key not in ALLOWLIST):
-                    untranslated[key] = en_val
+        untranslated = find_untranslated(en_final, existing_tr, existing_hashes)
 
         if untranslated:
             all_untranslated[lang_code] = untranslated

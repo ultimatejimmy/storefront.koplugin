@@ -297,6 +297,12 @@ function Run-Workflow {
         Write-Host "Translation Audit FAILED." -ForegroundColor Red
         return $false
     }
+    Write-Host "Running Translation Sync Tool Tests..."
+    wsl python3 -m unittest -v tests/test_sync_translations.py
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "Translation Sync Tool Tests FAILED." -ForegroundColor Red
+        return $false
+    }
     Write-Host "Tests PASSED" -ForegroundColor Green
 
     # 3. Restart KOReader

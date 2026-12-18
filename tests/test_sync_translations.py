@@ -54,6 +54,37 @@ class SyncTranslationTests(unittest.TestCase):
         )
         self.assertTrue(errors)
 
+    def test_deliberate_english_kept_when_hash_matches(self):
+        en_final = {"Blueprints": "Blueprints"}
+        existing = {"Blueprints": "Blueprints"}
+        hashes = {"Blueprints": sync_translations.get_md5("Blueprints")}
+        self.assertEqual(
+            sync_translations.find_untranslated(en_final, existing, hashes), {}
+        )
+
+    def test_english_copy_retranslated_when_hash_missing_or_stale(self):
+        en_final = {"Display": "Display"}
+        existing = {"Display": "Display"}
+        for hashes in ({}, {"Display": None}, {"Display": sync_translations.get_md5("Old")}):
+            self.assertEqual(
+                sync_translations.find_untranslated(en_final, existing, hashes),
+                {"Display": "Display"},
+            )
+
+    def test_empty_translation_always_requested(self):
+        en_final = {"Serif": "Serif"}
+        hashes = {"Serif": sync_translations.get_md5("Serif")}
+        self.assertEqual(
+            sync_translations.find_untranslated(en_final, {}, hashes),
+            {"Serif": "Serif"},
+        )
+
+    def test_real_translation_never_requested(self):
+        en_final = {"Serif": "Serif"}
+        self.assertEqual(
+            sync_translations.find_untranslated(en_final, {"Serif": "Serifa"}, {}), {}
+        )
+
     def test_fallback_scraper_unescapes_lua_quotes(self):
         val = 'Installed plugin \\"%s\\".'
         unescaped = val.replace('\\"', '"').replace('\\\\', '\\')
