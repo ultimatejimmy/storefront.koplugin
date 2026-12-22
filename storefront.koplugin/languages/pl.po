@@ -989,6 +989,10 @@ msgstr "Pobieranie do puli losowych..."
 msgid "Downloading…"
 msgstr "Pobieranie…"
 
+# en-hash: 3af595c86ba39cd0320bbecb5b926740
+msgid "Downloads without a published checksum always come directly from GitHub."
+msgstr "Pliki bez opublikowanej sumy kontrolnej są zawsze pobierane bezpośrednio z GitHub."
+
 # en-hash: 66acd9760fd4aac01b746826fc3bdafa
 msgid "Dyslexia"
 msgstr "Dysleksja"
@@ -2071,7 +2075,7 @@ msgstr "Opcjonalnie. Zwiększa limity zapytań API GitHub."
 
 # en-hash: 2297839e1bf2c42cb66883c1ef4beaf4
 msgid "Optional. Verified GitHub downloads that fail or time out are retried through this mirror. The mirror can see and modify the files you install; a file that does not match its published checksum is rejected."
-msgstr "Opcjonalnie. Zgłoszone pobierania z GitHub, które zakończą się błędem lub przekroczą limit czasu, są ponawiane przez to lustro. Lustro może widzieć i modyfikować instalowane pliki; plik niezgodny z opublikowaną sumą kontrolną zostanie odrzucony."
+msgstr "Opcjonalnie. Zweryfikowane pobierania z GitHub, które zakończą się błędem lub przekroczą limit czasu, są ponawiane przez to lustro. Lustro może widzieć i modyfikować instalowane pliki; plik niezgodny z opublikowaną sumą kontrolną zostanie odrzucony."
 
 # en-hash: efbc241d60f2ad92aea2e5ca3fd8a839
 msgid "Options ▾"

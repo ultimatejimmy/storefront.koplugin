@@ -989,6 +989,10 @@ msgstr "Преузимање у скуп за насумично..."
 msgid "Downloading…"
 msgstr "Преузимање…"
 
+# en-hash: 3af595c86ba39cd0320bbecb5b926740
+msgid "Downloads without a published checksum always come directly from GitHub."
+msgstr "Датотеке без објављеног контролног збира увек се преузимају директно са GitHub-а."
+
 # en-hash: 66acd9760fd4aac01b746826fc3bdafa
 msgid "Dyslexia"
 msgstr "Дислексија"

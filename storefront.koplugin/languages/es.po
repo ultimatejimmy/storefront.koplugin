@@ -989,6 +989,10 @@ msgstr "Descargando a grupo de mezcla..."
 msgid "Downloading…"
 msgstr "Descargando…"
 
+# en-hash: 3af595c86ba39cd0320bbecb5b926740
+msgid "Downloads without a published checksum always come directly from GitHub."
+msgstr "Las descargas sin suma de comprobación publicada siempre vienen directamente de GitHub."
+
 # en-hash: 66acd9760fd4aac01b746826fc3bdafa
 msgid "Dyslexia"
 msgstr "Dislexia"

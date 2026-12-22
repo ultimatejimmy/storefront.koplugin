@@ -661,7 +661,8 @@ function StorefrontSettingsCard.show(Storefront, initial_view, on_close)
                 local mirror_dialog
                 mirror_dialog = InputDialog:new{
                     title = _("GitHub download mirror"),
-                    description = _("Optional. Verified GitHub downloads that fail or time out are retried through this mirror. The mirror can see and modify the files you install; a file that does not match its published checksum is rejected."),
+                    description = _("Optional. Verified GitHub downloads that fail or time out are retried through this mirror. The mirror can see and modify the files you install; a file that does not match its published checksum is rejected.")
+                        .. "\n" .. _("Downloads without a published checksum always come directly from GitHub."),
                     input = StorefrontDownloadMirror.getPrefix() or "",
                     input_hint = "https://mirror.example/",
                     buttons = {

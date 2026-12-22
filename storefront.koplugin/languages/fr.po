@@ -989,6 +989,10 @@ msgstr "Téléchargement dans le dossier aléatoire..."
 msgid "Downloading…"
 msgstr "Téléchargement…"
 
+# en-hash: 3af595c86ba39cd0320bbecb5b926740
+msgid "Downloads without a published checksum always come directly from GitHub."
+msgstr "Les téléchargements sans somme de contrôle publiée proviennent toujours directement de GitHub."
+
 # en-hash: 66acd9760fd4aac01b746826fc3bdafa
 msgid "Dyslexia"
 msgstr "Dyslexie"

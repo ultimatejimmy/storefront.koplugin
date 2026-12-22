@@ -989,6 +989,10 @@ msgstr "正在下载至随机轮换池..."
 msgid "Downloading…"
 msgstr "正在下载…"
 
+# en-hash: 3af595c86ba39cd0320bbecb5b926740
+msgid "Downloads without a published checksum always come directly from GitHub."
+msgstr "没有发布校验和的下载始终直接来自 GitHub。"
+
 # en-hash: 66acd9760fd4aac01b746826fc3bdafa
 msgid "Dyslexia"
 msgstr "阅读障碍"

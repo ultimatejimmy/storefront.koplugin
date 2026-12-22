@@ -743,6 +743,9 @@ msgstr "Downloading to shuffle pool..."
 msgid "Downloading…"
 msgstr "Downloading…"
 
+msgid "Downloads without a published checksum always come directly from GitHub."
+msgstr "Downloads without a published checksum always come directly from GitHub."
+
 msgid "Dyslexia"
 msgstr "Dyslexia"
 

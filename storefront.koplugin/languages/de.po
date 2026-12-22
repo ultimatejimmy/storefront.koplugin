@@ -989,6 +989,10 @@ msgstr "Wird in Zufallspool heruntergeladen..."
 msgid "Downloading…"
 msgstr "Wird heruntergeladen…"
 
+# en-hash: 3af595c86ba39cd0320bbecb5b926740
+msgid "Downloads without a published checksum always come directly from GitHub."
+msgstr "Downloads ohne veröffentlichte Prüfsumme kommen immer direkt von GitHub."
+
 # en-hash: 66acd9760fd4aac01b746826fc3bdafa
 msgid "Dyslexia"
 msgstr "Dyslexie"
@@ -2071,7 +2075,7 @@ msgstr "Optional. Erhöht die GitHub-API-Limits."
 
 # en-hash: 2297839e1bf2c42cb66883c1ef4beaf4
 msgid "Optional. Verified GitHub downloads that fail or time out are retried through this mirror. The mirror can see and modify the files you install; a file that does not match its published checksum is rejected."
-msgstr "Optional. Verifizierte GitHub-Downloads, die fehlschlagen oder Zeitüberschreiten, werden über diesen Spiegel erneut versucht. Der Spiegel kann die installierten Dateien sehen und verändern; eine Datei, die nicht zu ihrer veröffentlichten Prüfsumme passt, wird abgelehnt."
+msgstr "Optional. Verifizierte GitHub-Downloads, die fehlschlagen oder das Zeitlimit überschreiten, werden über diesen Spiegel erneut versucht. Der Spiegel kann die installierten Dateien sehen und verändern; eine Datei, die nicht zu ihrer veröffentlichten Prüfsumme passt, wird abgelehnt."
 
 # en-hash: efbc241d60f2ad92aea2e5ca3fd8a839
 msgid "Options ▾"

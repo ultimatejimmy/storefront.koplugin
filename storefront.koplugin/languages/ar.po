@@ -989,6 +989,10 @@ msgstr "جارٍ التنزيل إلى مجموعة التبديل..."
 msgid "Downloading…"
 msgstr "جاري التنزيل…"
 
+# en-hash: 3af595c86ba39cd0320bbecb5b926740
+msgid "Downloads without a published checksum always come directly from GitHub."
+msgstr "التنزيلات التي ليس لها مجموع اختباري منشور تأتي دائمًا من GitHub مباشرةً."
+
 # en-hash: 66acd9760fd4aac01b746826fc3bdafa
 msgid "Dyslexia"
 msgstr "عسر القراءة"

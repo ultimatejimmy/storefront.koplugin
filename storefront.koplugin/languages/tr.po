@@ -989,6 +989,10 @@ msgstr "Karışık havuzuna indiriliyor..."
 msgid "Downloading…"
 msgstr "İndiriliyor…"
 
+# en-hash: 3af595c86ba39cd0320bbecb5b926740
+msgid "Downloads without a published checksum always come directly from GitHub."
+msgstr "Yayımlanmış sağlama toplamı olmayan dosyalar her zaman doğrudan GitHub'dan indirilir."
+
 # en-hash: 66acd9760fd4aac01b746826fc3bdafa
 msgid "Dyslexia"
 msgstr "Disleksi"

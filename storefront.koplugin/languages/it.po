@@ -989,6 +989,10 @@ msgstr "Download nel pool shuffle in corso..."
 msgid "Downloading…"
 msgstr "Download in corso…"
 
+# en-hash: 3af595c86ba39cd0320bbecb5b926740
+msgid "Downloads without a published checksum always come directly from GitHub."
+msgstr "I download senza un checksum pubblicato provengono sempre direttamente da GitHub."
+
 # en-hash: 66acd9760fd4aac01b746826fc3bdafa
 msgid "Dyslexia"
 msgstr "Dislessia"

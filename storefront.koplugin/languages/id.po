@@ -989,6 +989,10 @@ msgstr "Mengunduh ke kolam acak..."
 msgid "Downloading…"
 msgstr "Mengunduh…"
 
+# en-hash: 3af595c86ba39cd0320bbecb5b926740
+msgid "Downloads without a published checksum always come directly from GitHub."
+msgstr "Unduhan tanpa checksum yang diterbitkan selalu diambil langsung dari GitHub."
+
 # en-hash: 66acd9760fd4aac01b746826fc3bdafa
 msgid "Dyslexia"
 msgstr "Disleksia"
