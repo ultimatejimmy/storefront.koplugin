@@ -257,6 +257,10 @@ msgstr "Hapus juga pengaturan plugin"
 msgid "Always install here (don't ask again)"
 msgstr "Selalu pasang di sini (jangan tanyakan lagi)"
 
+# en-hash: 2669dfa5362bf1a083bb4ecd9767c4ee
+msgid "Always use mirror"
+msgstr "Selalu gunakan cermin"
+
 # en-hash: ed36a1ef76a59ee3f15180e0441188ad
 msgid "Any"
 msgstr "Semua"
@@ -913,6 +917,10 @@ msgstr "Unduhan dibatalkan."
 msgid "Download failed: "
 msgstr "Unduhan gagal: "
 
+# en-hash: 095738c5571fc3af7694ae630a100a6a
+msgid "Download mirror saved."
+msgstr "Cermin unduhan disimpan."
+
 # en-hash: d804b94245bde55be9d4ffca062a5bf8
 msgid "Download options"
 msgstr "Opsi unduhan"
@@ -1296,6 +1304,10 @@ msgstr "Batas laju API GitHub terlampaui. Tambahkan token GitHub di pengaturan S
 # en-hash: 1c7d0190e4ba9f73f86c298338f784d9
 msgid "GitHub API rate limit exceeded. Please wait a few minutes and try again."
 msgstr "Batas laju API GitHub terlampaui. Harap tunggu beberapa menit dan coba lagi."
+
+# en-hash: aa2372a38d86967524bedbccd9605852
+msgid "GitHub download mirror"
+msgstr "Cermin unduhan GitHub"
 
 # en-hash: 338e5ab2edd18c402bff7a5b4779882a
 msgid "GitHub personal access token"
@@ -2056,6 +2068,10 @@ msgstr "Buka detail"
 # en-hash: ea4f433fccde16a966c38244ee6fafdf
 msgid "Optional. Raises GitHub API rate limits."
 msgstr "Opsional. Meningkatkan batas rate API GitHub."
+
+# en-hash: 2297839e1bf2c42cb66883c1ef4beaf4
+msgid "Optional. Verified GitHub downloads that fail or time out are retried through this mirror. The mirror can see and modify the files you install; a file that does not match its published checksum is rejected."
+msgstr "Opsional. Unduhan GitHub yang telah diverifikasi dan gagal atau waktu habis akan dicoba ulang melalui cermin ini. Cermin dapat melihat dan mengubah file yang Anda pasang; file yang tidak cocok dengan checksum yang diterbitkan akan ditolak."
 
 # en-hash: efbc241d60f2ad92aea2e5ca3fd8a839
 msgid "Options ▾"
@@ -2876,6 +2892,10 @@ msgstr "Pengujian & Pratinjau"
 # en-hash: e60eb6a944962445b77455f99dd667be
 msgid "Text editor plugin is not available."
 msgstr "Plugin editor teks tidak tersedia."
+
+# en-hash: 2d1776c9cf155c8594f26fdfe9862217
+msgid "The mirror must be an https:// address."
+msgstr "Cermin harus berupa alamat https://."
 
 # en-hash: e4d909c290d0fb1ca068ffaddf22cbd0
 msgid "The quick brown fox jumps over the lazy dog."

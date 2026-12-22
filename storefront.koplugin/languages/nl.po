@@ -257,6 +257,10 @@ msgstr "Ook plugin-instellingen verwijderen"
 msgid "Always install here (don't ask again)"
 msgstr "Altijd hier installeren (niet meer vragen)"
 
+# en-hash: 2669dfa5362bf1a083bb4ecd9767c4ee
+msgid "Always use mirror"
+msgstr "Altijd spiegel gebruiken"
+
 # en-hash: ed36a1ef76a59ee3f15180e0441188ad
 msgid "Any"
 msgstr "Alle"
@@ -913,6 +917,10 @@ msgstr "Download geannuleerd."
 msgid "Download failed: "
 msgstr "Download mislukt: "
 
+# en-hash: 095738c5571fc3af7694ae630a100a6a
+msgid "Download mirror saved."
+msgstr "Downloadspiegel opgeslagen."
+
 # en-hash: d804b94245bde55be9d4ffca062a5bf8
 msgid "Download options"
 msgstr "Downloadopties"
@@ -1296,6 +1304,10 @@ msgstr "GitHub API-snelheidslimiet overschreden. Voeg een GitHub-token toe in de
 # en-hash: 1c7d0190e4ba9f73f86c298338f784d9
 msgid "GitHub API rate limit exceeded. Please wait a few minutes and try again."
 msgstr "GitHub API-snelheidslimiet overschreden. Wacht een paar minuten en probeer het opnieuw."
+
+# en-hash: aa2372a38d86967524bedbccd9605852
+msgid "GitHub download mirror"
+msgstr "GitHub-downloadspiegel"
 
 # en-hash: 338e5ab2edd18c402bff7a5b4779882a
 msgid "GitHub personal access token"
@@ -2056,6 +2068,10 @@ msgstr "Details openen"
 # en-hash: ea4f433fccde16a966c38244ee6fafdf
 msgid "Optional. Raises GitHub API rate limits."
 msgstr "Optioneel. Verhoogt de snelheidslimieten van de GitHub API."
+
+# en-hash: 2297839e1bf2c42cb66883c1ef4beaf4
+msgid "Optional. Verified GitHub downloads that fail or time out are retried through this mirror. The mirror can see and modify the files you install; a file that does not match its published checksum is rejected."
+msgstr "Optioneel. Geverifieerde GitHub-downloads die mislukken of time-out lopen, worden opnieuw geprobeerd via deze spiegel. De spiegel kan de bestanden die je installeert zien en wijzigen; een bestand dat niet overeenkomt met de gepubliceerde controlesom wordt geweigerd."
 
 # en-hash: efbc241d60f2ad92aea2e5ca3fd8a839
 msgid "Options ▾"
@@ -2876,6 +2892,10 @@ msgstr "Testen & Voorbeeld"
 # en-hash: e60eb6a944962445b77455f99dd667be
 msgid "Text editor plugin is not available."
 msgstr "Teksteditor-plugin is niet beschikbaar."
+
+# en-hash: 2d1776c9cf155c8594f26fdfe9862217
+msgid "The mirror must be an https:// address."
+msgstr "De spiegel moet een https://-adres zijn."
 
 # en-hash: e4d909c290d0fb1ca068ffaddf22cbd0
 msgid "The quick brown fox jumps over the lazy dog."

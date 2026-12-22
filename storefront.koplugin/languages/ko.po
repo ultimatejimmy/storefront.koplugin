@@ -257,6 +257,10 @@ msgstr "플러그인 설정도 함께 삭제"
 msgid "Always install here (don't ask again)"
 msgstr "항상 여기에 설치 (다시 묻지 않음)"
 
+# en-hash: 2669dfa5362bf1a083bb4ecd9767c4ee
+msgid "Always use mirror"
+msgstr "항상 미러 사용"
+
 # en-hash: ed36a1ef76a59ee3f15180e0441188ad
 msgid "Any"
 msgstr "전체"
@@ -913,6 +917,10 @@ msgstr "다운로드가 취소되었습니다."
 msgid "Download failed: "
 msgstr "다운로드 실패: "
 
+# en-hash: 095738c5571fc3af7694ae630a100a6a
+msgid "Download mirror saved."
+msgstr "다운로드 미러가 저장되었습니다."
+
 # en-hash: d804b94245bde55be9d4ffca062a5bf8
 msgid "Download options"
 msgstr "다운로드 옵션"
@@ -1296,6 +1304,10 @@ msgstr "GitHub API 요청 제한을 초과했습니다. 제한을 늘리려면 S
 # en-hash: 1c7d0190e4ba9f73f86c298338f784d9
 msgid "GitHub API rate limit exceeded. Please wait a few minutes and try again."
 msgstr "GitHub API 요청 제한을 초과했습니다. 몇 분 후 다시 시도해 주세요."
+
+# en-hash: aa2372a38d86967524bedbccd9605852
+msgid "GitHub download mirror"
+msgstr "GitHub 다운로드 미러"
 
 # en-hash: 338e5ab2edd18c402bff7a5b4779882a
 msgid "GitHub personal access token"
@@ -2056,6 +2068,10 @@ msgstr "세부정보 열기"
 # en-hash: ea4f433fccde16a966c38244ee6fafdf
 msgid "Optional. Raises GitHub API rate limits."
 msgstr "선택 사항. GitHub API 요청 제한을 높입니다."
+
+# en-hash: 2297839e1bf2c42cb66883c1ef4beaf4
+msgid "Optional. Verified GitHub downloads that fail or time out are retried through this mirror. The mirror can see and modify the files you install; a file that does not match its published checksum is rejected."
+msgstr "선택 사항. 검증된 GitHub 다운로드가 실패하거나 시간 초과되면 이 미러를 통해 다시 시도합니다. 미러는 설치하는 파일을 보거나 수정할 수 있으며, 공개된 체크섬과 일치하지 않는 파일은 거부됩니다."
 
 # en-hash: efbc241d60f2ad92aea2e5ca3fd8a839
 msgid "Options ▾"
@@ -2876,6 +2892,10 @@ msgstr "테스트 및 미리보기"
 # en-hash: e60eb6a944962445b77455f99dd667be
 msgid "Text editor plugin is not available."
 msgstr "텍스트 편집기 플러그인을 사용할 수 없습니다."
+
+# en-hash: 2d1776c9cf155c8594f26fdfe9862217
+msgid "The mirror must be an https:// address."
+msgstr "미러는 https:// 주소여야 합니다."
 
 # en-hash: e4d909c290d0fb1ca068ffaddf22cbd0
 msgid "The quick brown fox jumps over the lazy dog."

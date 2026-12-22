@@ -367,17 +367,20 @@ local function findMatchingAssetForUpdate(installed_asset_name, candidate_assets
 end
 
 
---- Downloads url to local_path.
---- opts.expected: hash from storefront_verify (mismatch is only logged unless opts.enforce_hash)
+--- Downloads url to local_path in one attempt.
+--- opts.expected: hash from storefront_verify (mismatch is only logged unless
+--- opts.enforce_hash or require_verification)
 --- opts.max_bytes: published size of the file, if known
---- Returns ok, err, sha256 of the file, whether it matched opts.expected.
-local function downloadToFile(url, local_path, opts)
+--- Returns ok, err, sha256, whether it matched opts.expected, the HTTP status
+--- code (0 when the connection failed before an answer) and whether retrying
+--- through another host could help.
+local function downloadToFileDirect(url, local_path, opts, require_verification)
     opts = opts or {}
     if not url or url == "" then
-        return false, _("Missing URL")
+        return false, _("Missing URL"), nil, nil, nil, false
     end
     if not local_path or local_path == "" then
-        return false, _("Missing target path")
+        return false, _("Missing target path"), nil, nil, nil, false
     end
 
     local dir = local_path:match("^(.*)/")
@@ -390,7 +393,7 @@ local function downloadToFile(url, local_path, opts)
 
     local file, err = io.open(temp_path, "wb")
     if not file then
-        return false, err or "failed to open file for writing"
+        return false, err or "failed to open file for writing", nil, nil, nil, false
     end
 
     -- Stop runaway downloads. The limit is generous so a file re-uploaded since
@@ -401,10 +404,12 @@ local function downloadToFile(url, local_path, opts)
     end
     local file_sink = socketutil.file_sink(file)
     local received = 0
+    local too_large = false
     local function capped_sink(chunk, sink_err)
         if chunk then
             received = received + #chunk
             if received > limit then
+                too_large = true
                 return nil, "download too large"
             end
         end
@@ -427,22 +432,30 @@ local function downloadToFile(url, local_path, opts)
 
     pcall(function() file:close() end)
 
+    if too_large then
+        pcall(os.remove, temp_path)
+        return false, "download too large", nil, nil, nil, false
+    end
+
     if code == socketutil.TIMEOUT_CODE
         or code == socketutil.SSL_HANDSHAKE_CODE
         or code == socketutil.SINK_TIMEOUT_CODE then
         pcall(os.remove, temp_path)
-        return false, status or code or "timeout"
+        return false, status or code or "timeout", nil, nil, tonumber(code) or 0, true
     end
 
     if not headers then
         pcall(os.remove, temp_path)
-        return false, status or code or "network error"
+        local err_text = status or code or "network error"
+        return false, err_text, nil, nil, tonumber(code) or 0,
+            not (tonumber(code) and tonumber(code) >= 400 and tonumber(code) < 500)
     end
 
     local res_code = tonumber(code) or 0
     if res_code ~= 200 then
         pcall(os.remove, temp_path)
-        return false, status or ("HTTP " .. tostring(code))
+        return false, status or ("HTTP " .. tostring(code)), nil, nil, res_code,
+            not (res_code >= 400 and res_code < 500)
     end
 
     -- Check before the file is moved into place: patches download straight into
@@ -457,9 +470,10 @@ local function downloadToFile(url, local_path, opts)
         end
         if not ok then
             logger.warn("Storefront: download failed hash check", url, check_status)
-            if opts.enforce_hash then
+            if opts.enforce_hash or require_verification then
                 pcall(os.remove, temp_path)
-                return false, _("Download verification failed. The file did not match the expected checksum.")
+                return false, _("Download verification failed. The file did not match the expected checksum."),
+                    sha256, false, res_code, true
             end
         end
     end
@@ -479,13 +493,71 @@ local function downloadToFile(url, local_path, opts)
             in_f:close()
             out_f:close()
             pcall(os.remove, temp_path)
-            return true, nil, sha256, verified
+            return true, nil, sha256, verified, res_code, false
         end
         pcall(os.remove, temp_path)
-        return false, _("Failed to save downloaded file")
+        return false, _("Failed to save downloaded file"), nil, nil, res_code, false
     end
 
-    return true, nil, sha256, verified
+    return true, nil, sha256, verified, res_code, false
+end
+
+--- Downloads url to local_path. When the download has a published hash and a
+--- mirror is configured, a failed GitHub download is retried once through the
+--- mirror; the mirrored file must match the hash or it is rejected. With the
+--- "always use mirror" setting the mirror is tried first, with the direct
+--- GitHub URL as the fallback. Downloads without a hash never use the mirror.
+local function downloadToFile(url, local_path, opts)
+    local Mirror = nil
+    local prefix = nil
+    if opts and opts.expected then
+        local ok_mirror, mod = pcall(require, "storefront_download_mirror")
+        if ok_mirror and mod and mod.isMirrorable(url) then
+            local configured = mod.getPrefix()
+            if configured then
+                Mirror = mod
+                prefix = configured
+            end
+        end
+    end
+
+    if not Mirror then
+        local ok, err, sha256, verified = downloadToFileDirect(url, local_path, opts)
+        return ok, err, sha256, verified
+    end
+
+    if Mirror.isAlwaysEnabled() then
+        local mirror_url = Mirror.fallbackUrl(url, nil, prefix)
+        if mirror_url then
+            logger.info("Storefront: downloading through the configured mirror")
+            local m_ok, m_err, m_sha, m_verified = downloadToFileDirect(mirror_url, local_path, opts, true)
+            if m_ok then
+                return true, nil, m_sha, m_verified
+            end
+            local d_ok, d_err, d_sha, d_verified = downloadToFileDirect(url, local_path, opts)
+            if d_ok then
+                return true, nil, d_sha, d_verified
+            end
+            logger.warn("Storefront: mirror download failed:", tostring(m_err))
+            return false, string.format("%s (mirror: %s)", tostring(d_err), tostring(m_err)), d_sha, d_verified
+        end
+    end
+
+    local ok, err, sha256, verified, http_code, retryable = downloadToFileDirect(url, local_path, opts)
+    if ok or not retryable then
+        return ok, err, sha256, verified
+    end
+    local mirror_url = Mirror.fallbackUrl(url, http_code, prefix)
+    if not mirror_url then
+        return ok, err, sha256, verified
+    end
+    logger.info("Storefront: direct download failed (" .. tostring(err) .. "), retrying via the configured mirror")
+    local m_ok, m_err, m_sha, m_verified = downloadToFileDirect(mirror_url, local_path, opts, true)
+    if m_ok then
+        return true, nil, m_sha, m_verified
+    end
+    logger.warn("Storefront: mirror download failed:", tostring(m_err))
+    return false, string.format("%s (mirror: %s)", tostring(err), tostring(m_err)), m_sha, m_verified
 end
 
 local function extractReleaseNameFallback(repo)

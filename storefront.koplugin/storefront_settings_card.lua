@@ -649,7 +649,65 @@ function StorefrontSettingsCard.show(Storefront, initial_view, on_close)
                 token_dialog:onShowKeyboard()
             end)
 
-            -- Row 6: Catalog signature (read-only)
+            -- Row 6: GitHub download mirror (verified GitHub downloads only)
+            local StorefrontDownloadMirror = require("storefront_download_mirror")
+            local mirror_prefix = StorefrontDownloadMirror.getPrefix()
+            local mirror_widget = TextWidget:new{
+                text = StorefrontDownloadMirror.getDisplayName() or _("Not set"),
+                face = Font:getFace("cfont", subtext_font_size),
+                fgcolor = storefront_theme.color_label_dim,
+            }
+            add_row(content_vg, nil, _("GitHub download mirror"), mirror_widget, function()
+                local mirror_dialog
+                mirror_dialog = InputDialog:new{
+                    title = _("GitHub download mirror"),
+                    description = _("Optional. Verified GitHub downloads that fail or time out are retried through this mirror. The mirror can see and modify the files you install; a file that does not match its published checksum is rejected."),
+                    input = StorefrontDownloadMirror.getPrefix() or "",
+                    input_hint = "https://mirror.example/",
+                    buttons = {
+                        {
+                            {
+                                text = _("Cancel"),
+                                callback = function() UIManager:close(mirror_dialog) end,
+                            },
+                            {
+                                text = _("Clear"),
+                                callback = function()
+                                    StorefrontDownloadMirror.setPrefix(nil)
+                                    UIManager:close(mirror_dialog)
+                                    renderView("catalog")
+                                end,
+                            },
+                            {
+                                text = _("Save"),
+                                is_enter_default = true,
+                                callback = function()
+                                    if not StorefrontDownloadMirror.setPrefix(mirror_dialog:getInputText()) then
+                                        InfoMessage:new{ text = _("The mirror must be an https:// address."), timeout = 3 }:show()
+                                        return
+                                    end
+                                    UIManager:close(mirror_dialog)
+                                    renderView("catalog")
+                                    InfoMessage:new{ text = _("Download mirror saved."), timeout = 2 }:show()
+                                end,
+                            },
+                        },
+                    },
+                }
+                UIManager:show(mirror_dialog)
+                mirror_dialog:onShowKeyboard()
+            end)
+
+            if mirror_prefix then
+                local mirror_always = StorefrontDownloadMirror.isAlwaysEnabled()
+                local mirror_icon = mirror_always and "check-square.svg" or "square.svg"
+                add_row(content_vg, mirror_icon, _("Always use mirror"), nil, function()
+                    StorefrontDownloadMirror.setAlwaysEnabled(not mirror_always)
+                    renderView("catalog")
+                end)
+            end
+
+            -- Row 8: Catalog signature (read-only)
             local sig_labels = {
                 verified = _("Verified"),
                 missing = _("Not signed"),
