@@ -257,6 +257,10 @@ msgstr "Также удалить настройки плагина"
 msgid "Always install here (don't ask again)"
 msgstr "Всегда устанавливать сюда (больше не спрашивать)"
 
+# en-hash: 2669dfa5362bf1a083bb4ecd9767c4ee
+msgid "Always use mirror"
+msgstr "Всегда использовать зеркало"
+
 # en-hash: ed36a1ef76a59ee3f15180e0441188ad
 msgid "Any"
 msgstr "Любой"
@@ -913,6 +917,10 @@ msgstr "Загрузка отменена."
 msgid "Download failed: "
 msgstr "Сбой загрузки: "
 
+# en-hash: 095738c5571fc3af7694ae630a100a6a
+msgid "Download mirror saved."
+msgstr "Зеркало загрузок сохранено."
+
 # en-hash: d804b94245bde55be9d4ffca062a5bf8
 msgid "Download options"
 msgstr "Параметры скачивания"
@@ -980,6 +988,10 @@ msgstr "Загрузка в ротацию..."
 # en-hash: 5d85443302a42d23dfe25406bedec1fe
 msgid "Downloading…"
 msgstr "Загрузка…"
+
+# en-hash: 3af595c86ba39cd0320bbecb5b926740
+msgid "Downloads without a published checksum always come directly from GitHub."
+msgstr "Файлы без опубликованной контрольной суммы всегда загружаются напрямую с GitHub."
 
 # en-hash: 66acd9760fd4aac01b746826fc3bdafa
 msgid "Dyslexia"
@@ -1296,6 +1308,10 @@ msgstr "Превышен лимит запросов GitHub API. Добавьт�
 # en-hash: 1c7d0190e4ba9f73f86c298338f784d9
 msgid "GitHub API rate limit exceeded. Please wait a few minutes and try again."
 msgstr "Превышен лимит запросов GitHub API. Пожалуйста, подождите несколько минут и повторите попытку."
+
+# en-hash: aa2372a38d86967524bedbccd9605852
+msgid "GitHub download mirror"
+msgstr "Зеркало загрузок GitHub"
 
 # en-hash: 338e5ab2edd18c402bff7a5b4779882a
 msgid "GitHub personal access token"
@@ -2056,6 +2072,10 @@ msgstr "Подробнее"
 # en-hash: ea4f433fccde16a966c38244ee6fafdf
 msgid "Optional. Raises GitHub API rate limits."
 msgstr "Необязательно. Увеличивает лимиты запросов GitHub API."
+
+# en-hash: 2297839e1bf2c42cb66883c1ef4beaf4
+msgid "Optional. Verified GitHub downloads that fail or time out are retried through this mirror. The mirror can see and modify the files you install; a file that does not match its published checksum is rejected."
+msgstr "Необязательно. Проверенные загрузки с GitHub, завершившиеся ошибкой или превышением времени ожидания, повторяются через это зеркало. Зеркало может просматривать и изменять установленные вами файлы; файл, не совпадающий с опубликованной контрольной суммой, отклоняется."
 
 # en-hash: efbc241d60f2ad92aea2e5ca3fd8a839
 msgid "Options ▾"
@@ -2876,6 +2896,10 @@ msgstr "Тестирование и предпросмотр"
 # en-hash: e60eb6a944962445b77455f99dd667be
 msgid "Text editor plugin is not available."
 msgstr "Плагин текстового редактора недоступен."
+
+# en-hash: 2d1776c9cf155c8594f26fdfe9862217
+msgid "The mirror must be an https:// address."
+msgstr "Адрес зеркала должен начинаться с https://."
 
 # en-hash: e4d909c290d0fb1ca068ffaddf22cbd0
 msgid "The quick brown fox jumps over the lazy dog."

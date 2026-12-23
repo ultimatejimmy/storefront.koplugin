@@ -257,6 +257,10 @@ msgstr "同時刪除外掛設定"
 msgid "Always install here (don't ask again)"
 msgstr "永遠安裝至此處（不再詢問）"
 
+# en-hash: 2669dfa5362bf1a083bb4ecd9767c4ee
+msgid "Always use mirror"
+msgstr "一律使用鏡像"
+
 # en-hash: ed36a1ef76a59ee3f15180e0441188ad
 msgid "Any"
 msgstr "不限"
@@ -913,6 +917,10 @@ msgstr "下載已取消。"
 msgid "Download failed: "
 msgstr "下載失敗："
 
+# en-hash: 095738c5571fc3af7694ae630a100a6a
+msgid "Download mirror saved."
+msgstr "下載鏡像已儲存。"
+
 # en-hash: d804b94245bde55be9d4ffca062a5bf8
 msgid "Download options"
 msgstr "下載選項"
@@ -980,6 +988,10 @@ msgstr "正在下載至隨機輪播清單..."
 # en-hash: 5d85443302a42d23dfe25406bedec1fe
 msgid "Downloading…"
 msgstr "下載中…"
+
+# en-hash: 3af595c86ba39cd0320bbecb5b926740
+msgid "Downloads without a published checksum always come directly from GitHub."
+msgstr "沒有發布校驗和的下載一律直接來自 GitHub。"
 
 # en-hash: 66acd9760fd4aac01b746826fc3bdafa
 msgid "Dyslexia"
@@ -1296,6 +1308,10 @@ msgstr "已超過 GitHub API 速率限制。請在 Storefront 設定中新增 Gi
 # en-hash: 1c7d0190e4ba9f73f86c298338f784d9
 msgid "GitHub API rate limit exceeded. Please wait a few minutes and try again."
 msgstr "已超過 GitHub API 速率限制。請稍候幾分鐘再試。"
+
+# en-hash: aa2372a38d86967524bedbccd9605852
+msgid "GitHub download mirror"
+msgstr "GitHub 下載鏡像"
 
 # en-hash: 338e5ab2edd18c402bff7a5b4779882a
 msgid "GitHub personal access token"
@@ -2056,6 +2072,10 @@ msgstr "開啟詳細資訊"
 # en-hash: ea4f433fccde16a966c38244ee6fafdf
 msgid "Optional. Raises GitHub API rate limits."
 msgstr "選填。可提高 GitHub API 速率限制。"
+
+# en-hash: 2297839e1bf2c42cb66883c1ef4beaf4
+msgid "Optional. Verified GitHub downloads that fail or time out are retried through this mirror. The mirror can see and modify the files you install; a file that does not match its published checksum is rejected."
+msgstr "選填。經校驗的 GitHub 下載失敗或逾時時，會透過此鏡像重試。鏡像可以看到並修改你安裝的檔案；與發布校驗和不符的檔案會被拒絕。"
 
 # en-hash: efbc241d60f2ad92aea2e5ca3fd8a839
 msgid "Options ▾"
@@ -2876,6 +2896,10 @@ msgstr "測試與預覽"
 # en-hash: e60eb6a944962445b77455f99dd667be
 msgid "Text editor plugin is not available."
 msgstr "文字編輯器外掛無法使用。"
+
+# en-hash: 2d1776c9cf155c8594f26fdfe9862217
+msgid "The mirror must be an https:// address."
+msgstr "鏡像必須是 https:// 位址。"
 
 # en-hash: e4d909c290d0fb1ca068ffaddf22cbd0
 msgid "The quick brown fox jumps over the lazy dog."

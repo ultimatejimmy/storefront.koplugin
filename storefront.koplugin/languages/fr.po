@@ -257,6 +257,10 @@ msgstr "Supprimer aussi les paramètres du plugin"
 msgid "Always install here (don't ask again)"
 msgstr "Toujours installer ici (ne plus demander)"
 
+# en-hash: 2669dfa5362bf1a083bb4ecd9767c4ee
+msgid "Always use mirror"
+msgstr "Toujours utiliser le miroir"
+
 # en-hash: ed36a1ef76a59ee3f15180e0441188ad
 msgid "Any"
 msgstr "Toutes"
@@ -913,6 +917,10 @@ msgstr "Téléchargement annulé."
 msgid "Download failed: "
 msgstr "Échec du téléchargement : "
 
+# en-hash: 095738c5571fc3af7694ae630a100a6a
+msgid "Download mirror saved."
+msgstr "Miroir de téléchargement enregistré."
+
 # en-hash: d804b94245bde55be9d4ffca062a5bf8
 msgid "Download options"
 msgstr "Options de téléchargement"
@@ -980,6 +988,10 @@ msgstr "Téléchargement dans le dossier aléatoire..."
 # en-hash: 5d85443302a42d23dfe25406bedec1fe
 msgid "Downloading…"
 msgstr "Téléchargement…"
+
+# en-hash: 3af595c86ba39cd0320bbecb5b926740
+msgid "Downloads without a published checksum always come directly from GitHub."
+msgstr "Les téléchargements sans somme de contrôle publiée proviennent toujours directement de GitHub."
 
 # en-hash: 66acd9760fd4aac01b746826fc3bdafa
 msgid "Dyslexia"
@@ -1296,6 +1308,10 @@ msgstr "Limite de taux de l'API GitHub dépassée. Ajoutez un jeton GitHub dans 
 # en-hash: 1c7d0190e4ba9f73f86c298338f784d9
 msgid "GitHub API rate limit exceeded. Please wait a few minutes and try again."
 msgstr "Limite de requêtes API GitHub dépassée. Veuillez attendre quelques minutes et réessayer."
+
+# en-hash: aa2372a38d86967524bedbccd9605852
+msgid "GitHub download mirror"
+msgstr "Miroir de téléchargement GitHub"
 
 # en-hash: 338e5ab2edd18c402bff7a5b4779882a
 msgid "GitHub personal access token"
@@ -2056,6 +2072,10 @@ msgstr "Ouvrir les détails"
 # en-hash: ea4f433fccde16a966c38244ee6fafdf
 msgid "Optional. Raises GitHub API rate limits."
 msgstr "Facultatif. Augmente les limites d'utilisation de l'API GitHub."
+
+# en-hash: 2297839e1bf2c42cb66883c1ef4beaf4
+msgid "Optional. Verified GitHub downloads that fail or time out are retried through this mirror. The mirror can see and modify the files you install; a file that does not match its published checksum is rejected."
+msgstr "Facultatif. Les téléchargements GitHub vérifiés qui échouent ou expirent sont réessayés via ce miroir. Le miroir peut voir et modifier les fichiers que vous installez ; un fichier dont la somme de contrôle ne correspond pas est rejeté."
 
 # en-hash: efbc241d60f2ad92aea2e5ca3fd8a839
 msgid "Options ▾"
@@ -2876,6 +2896,10 @@ msgstr "Test et aperçu"
 # en-hash: e60eb6a944962445b77455f99dd667be
 msgid "Text editor plugin is not available."
 msgstr "Le plugin d'éditeur de texte n'est pas disponible."
+
+# en-hash: 2d1776c9cf155c8594f26fdfe9862217
+msgid "The mirror must be an https:// address."
+msgstr "Le miroir doit être une adresse https://."
 
 # en-hash: e4d909c290d0fb1ca068ffaddf22cbd0
 msgid "The quick brown fox jumps over the lazy dog."

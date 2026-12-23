@@ -257,6 +257,10 @@ msgstr "Eklenti ayarlarını da sil"
 msgid "Always install here (don't ask again)"
 msgstr "Her zaman buraya yükle (bir daha sorma)"
 
+# en-hash: 2669dfa5362bf1a083bb4ecd9767c4ee
+msgid "Always use mirror"
+msgstr "Her zaman aynayı kullan"
+
 # en-hash: ed36a1ef76a59ee3f15180e0441188ad
 msgid "Any"
 msgstr "Tümü"
@@ -913,6 +917,10 @@ msgstr "İndirme iptal edildi."
 msgid "Download failed: "
 msgstr "İndirme başarısız: "
 
+# en-hash: 095738c5571fc3af7694ae630a100a6a
+msgid "Download mirror saved."
+msgstr "İndirme aynası kaydedildi."
+
 # en-hash: d804b94245bde55be9d4ffca062a5bf8
 msgid "Download options"
 msgstr "İndirme seçenekleri"
@@ -980,6 +988,10 @@ msgstr "Karışık havuzuna indiriliyor..."
 # en-hash: 5d85443302a42d23dfe25406bedec1fe
 msgid "Downloading…"
 msgstr "İndiriliyor…"
+
+# en-hash: 3af595c86ba39cd0320bbecb5b926740
+msgid "Downloads without a published checksum always come directly from GitHub."
+msgstr "Yayımlanmış sağlama toplamı olmayan dosyalar her zaman doğrudan GitHub'dan indirilir."
 
 # en-hash: 66acd9760fd4aac01b746826fc3bdafa
 msgid "Dyslexia"
@@ -1296,6 +1308,10 @@ msgstr "GitHub API istek sınırı aşıldı. Sınırı artırmak için Storefro
 # en-hash: 1c7d0190e4ba9f73f86c298338f784d9
 msgid "GitHub API rate limit exceeded. Please wait a few minutes and try again."
 msgstr "GitHub API istek sınırı aşıldı. Lütfen birkaç dakika bekleyip tekrar deneyin."
+
+# en-hash: aa2372a38d86967524bedbccd9605852
+msgid "GitHub download mirror"
+msgstr "GitHub indirme aynası"
 
 # en-hash: 338e5ab2edd18c402bff7a5b4779882a
 msgid "GitHub personal access token"
@@ -2056,6 +2072,10 @@ msgstr "Ayrıntıları aç"
 # en-hash: ea4f433fccde16a966c38244ee6fafdf
 msgid "Optional. Raises GitHub API rate limits."
 msgstr "İsteğe bağlı. GitHub API istek sınırını yükseltir."
+
+# en-hash: 2297839e1bf2c42cb66883c1ef4beaf4
+msgid "Optional. Verified GitHub downloads that fail or time out are retried through this mirror. The mirror can see and modify the files you install; a file that does not match its published checksum is rejected."
+msgstr "İsteğe bağlı. Doğrulanmış GitHub indirmeleri başarısız olursa veya zaman aşımına uğrarsa bu ayna üzerinden yeniden denenir. Ayna, yüklediğiniz dosyaları görebilir ve değiştirebilir; yayımlanan sağlama toplamıyla eşleşmeyen dosya reddedilir."
 
 # en-hash: efbc241d60f2ad92aea2e5ca3fd8a839
 msgid "Options ▾"
@@ -2876,6 +2896,10 @@ msgstr "Test ve Önizleme"
 # en-hash: e60eb6a944962445b77455f99dd667be
 msgid "Text editor plugin is not available."
 msgstr "Metin düzenleyici eklentisi mevcut değil."
+
+# en-hash: 2d1776c9cf155c8594f26fdfe9862217
+msgid "The mirror must be an https:// address."
+msgstr "Ayna bir https:// adresi olmalıdır."
 
 # en-hash: e4d909c290d0fb1ca068ffaddf22cbd0
 msgid "The quick brown fox jumps over the lazy dog."

@@ -194,6 +194,9 @@ msgstr "Also delete plugin settings"
 msgid "Always install here (don't ask again)"
 msgstr "Always install here (don't ask again)"
 
+msgid "Always use mirror"
+msgstr "Always use mirror"
+
 msgid "Any"
 msgstr "Any"
 
@@ -686,6 +689,9 @@ msgstr "Download cancelled."
 msgid "Download failed: "
 msgstr "Download failed: "
 
+msgid "Download mirror saved."
+msgstr "Download mirror saved."
+
 msgid "Download options"
 msgstr "Download options"
 
@@ -736,6 +742,9 @@ msgstr "Downloading to shuffle pool..."
 
 msgid "Downloading…"
 msgstr "Downloading…"
+
+msgid "Downloads without a published checksum always come directly from GitHub."
+msgstr "Downloads without a published checksum always come directly from GitHub."
 
 msgid "Dyslexia"
 msgstr "Dyslexia"
@@ -973,6 +982,9 @@ msgstr "GitHub API rate limit exceeded. Add a GitHub token in Storefront setting
 
 msgid "GitHub API rate limit exceeded. Please wait a few minutes and try again."
 msgstr "GitHub API rate limit exceeded. Please wait a few minutes and try again."
+
+msgid "GitHub download mirror"
+msgstr "GitHub download mirror"
 
 msgid "GitHub personal access token"
 msgstr "GitHub personal access token"
@@ -1543,6 +1555,9 @@ msgstr "Open details"
 
 msgid "Optional. Raises GitHub API rate limits."
 msgstr "Optional. Raises GitHub API rate limits."
+
+msgid "Optional. Verified GitHub downloads that fail or time out are retried through this mirror. The mirror can see and modify the files you install; a file that does not match its published checksum is rejected."
+msgstr "Optional. Verified GitHub downloads that fail or time out are retried through this mirror. The mirror can see and modify the files you install; a file that does not match its published checksum is rejected."
 
 msgid "Options ▾"
 msgstr "Options ▾"
@@ -2158,6 +2173,9 @@ msgstr "Testing & Preview"
 
 msgid "Text editor plugin is not available."
 msgstr "Text editor plugin is not available."
+
+msgid "The mirror must be an https:// address."
+msgstr "The mirror must be an https:// address."
 
 msgid "The quick brown fox jumps over the lazy dog."
 msgstr "The quick brown fox jumps over the lazy dog."
