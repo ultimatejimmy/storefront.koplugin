@@ -1910,8 +1910,7 @@ function Storefront:checkAndRecoverLegacyCache()
         if StorefrontLogger then
             StorefrontLogger.info("Legacy cache format detected without latest_release; triggering automatic recovery catalog refresh")
         end
-        local CatalogClient = require("storefront_net_catalog")
-        CatalogClient.fetchAndUpdateCacheAsync(nil, function(success, err)
+        Storefront._runConductedCatalogSync("legacy_catalog_recovery", function(success)
             if success then
                 self:populateRemoteInfoFromCatalog()
             end
@@ -10024,7 +10023,7 @@ function Storefront:updateBrowserTabInPlace(tab_name, target_page, initial_focus
         if tab_name == "Fonts" then
             local ok_cc, CatalogClient = pcall(require, "storefront_net_catalog")
             local in_progress = ok_cc and CatalogClient and CatalogClient.isAsyncFetchInProgress and CatalogClient.isAsyncFetchInProgress()
-            if ok_cc and CatalogClient and not in_progress and CatalogClient.hasExtractedFontPreviews and not CatalogClient.hasExtractedFontPreviews() then
+            if ok_cc and CatalogClient and not in_progress and CatalogClient.needsFontPreviews and CatalogClient.needsFontPreviews() then
                 UIManager:nextTick(function()
                     pcall(function() self:maybeCheckCatalogBackground() end)
                 end)
@@ -10291,12 +10290,16 @@ function Storefront:maybeCheckCatalogBackground()
     end
     local age = (last_fetched > 0) and (now - last_fetched) or 999999
 
-    local missing_font_previews = (CatalogClient.hasExtractedFontPreviews ~= nil) and (not CatalogClient.hasExtractedFontPreviews())
+    -- Automatic refreshes leave the previews bundle until the Fonts tab needs it
+    local missing_font_previews = check_kind == "font" and CatalogClient.needsFontPreviews ~= nil and CatalogClient.needsFontPreviews()
     local missing_fonts_catalog = (CatalogClient.hasDedicatedFontsCatalog ~= nil) and (not CatalogClient.hasDedicatedFontsCatalog())
     local missing_fonts_etag = (CatalogClient.getStoredFontsCatalogEtag ~= nil) and (not CatalogClient.getStoredFontsCatalogEtag())
     local needs_core_fetch = (last_fetched == 0 or repo_count == 0 or age > 3600)
     local needs_font_fetch = (missing_font_previews or missing_fonts_catalog or missing_fonts_etag)
-    if not needs_core_fetch and self._last_catalog_check_time and (now - self._last_catalog_check_time) < MIN_CATALOG_CHECK_INTERVAL then
+    -- A refresh from another tab may have just run without the previews, so they have their own interval
+    local previews_due = missing_font_previews
+        and (now - (self._last_font_previews_check_time or 0)) >= MIN_CATALOG_CHECK_INTERVAL
+    if not needs_core_fetch and not previews_due and self._last_catalog_check_time and (now - self._last_catalog_check_time) < MIN_CATALOG_CHECK_INTERVAL then
         return
     end
     local needs_fetch = needs_core_fetch or needs_font_fetch
@@ -10304,14 +10307,19 @@ function Storefront:maybeCheckCatalogBackground()
     pcall(function() self:syncPendingFontDownloads() end)
 
     self._last_catalog_check_time = now
+    if missing_font_previews then self._last_font_previews_check_time = now end
+
+    if needs_fetch and CatalogClient.isWaitingAfterCrash and CatalogClient.isWaitingAfterCrash() then
+        logger.info("Storefront: skipping automatic catalog refresh, KOReader closed unexpectedly during the last one")
+        return
+    end
 
     if needs_fetch then
         local msg = string.format("Storefront: catalog cache is stale/unfetched (kind: %s, count: %d, %ds old), triggering background fetch", check_kind, repo_count, age)
         logger.info(msg)
         StorefrontLogger.info(msg)
 
-        local CatalogClient = require("storefront_net_catalog")
-        CatalogClient.fetchAndUpdateCacheAsync(nil, function(ok, status_or_err)
+        Storefront._runConductedCatalogSync("browser_catalog_sync", function(ok, status_or_err)
             if ok then
                 logger.info("Storefront: background catalog update finished (" .. tostring(status_or_err) .. ")")
                 StorefrontLogger.info("Storefront: background catalog update finished (" .. tostring(status_or_err) .. ")")
@@ -10322,11 +10330,17 @@ function Storefront:maybeCheckCatalogBackground()
                         StorefrontToast.show(_("Catalog updated"), 2)
                     end
                 end
+                -- The Fonts tab may have been opened while a refresh without previews was running
+                if check_kind ~= "font" and self.browser_menu and self.browser_state and self.browser_state.tab == "Fonts" then
+                    UIManager:nextTick(function()
+                        pcall(function() self:maybeCheckCatalogBackground() end)
+                    end)
+                end
             else
                 logger.warn("Storefront: background catalog update failed: " .. tostring(status_or_err))
                 StorefrontLogger.warn("Storefront: background catalog update failed: " .. tostring(status_or_err))
             end
-        end, true)
+        end, { font_previews = check_kind == "font" })
     else
         local msg = string.format("Storefront: catalog cache is fresh (kind: %s, %ds old <= 3600s), skipping background fetch", check_kind, age)
         logger.info(msg)
@@ -11836,6 +11850,7 @@ function Storefront:registerWithConductor()
             if Conductor.takePreviousSessionReport then
                 local report = Conductor.takePreviousSessionReport()
                 if report then
+                    pcall(function() require("storefront_net_catalog").noteInterruptedSession(report) end)
                     UIManager:nextTick(function() pcall(showPreviousSessionNotice, report) end)
                 end
             end
@@ -12217,7 +12232,7 @@ function Storefront:init()
                         if seeded and Storefront.instance and Storefront.instance.browser_menu then
                             Storefront.instance:reopenBrowser()
                         end
-                        if Storefront.instance and not Storefront.instance._init_catalog_retried then
+                        if status_or_err ~= "waiting_after_crash" and Storefront.instance and not Storefront.instance._init_catalog_retried then
                             Storefront.instance._init_catalog_retried = true
                             local UIManager = require("ui/uimanager")
                             if _catalog_retry_timer_fn then
@@ -12227,7 +12242,7 @@ function Storefront:init()
                                 _catalog_retry_timer_fn = nil
                                 logger.info("Storefront init: retrying background catalog update after delay...")
                                 if StorefrontLogger then StorefrontLogger.info("Storefront init: retrying background catalog update after delay...") end
-                                CatalogClient.fetchAndUpdateCacheAsync(nil, function(retry_ok, retry_status_or_err)
+                                Storefront._runConductedCatalogSync("bg_catalog_retry", function(retry_ok, retry_status_or_err)
                                     if retry_ok then
                                         logger.info("Storefront init: background catalog update retry succeeded (" .. tostring(retry_status_or_err) .. ")")
                                         if StorefrontLogger then StorefrontLogger.info("Storefront init: background catalog update retry succeeded (" .. tostring(retry_status_or_err) .. ")") end
@@ -12250,7 +12265,7 @@ function Storefront:init()
                                             Storefront.instance:reopenBrowser()
                                         end
                                     end
-                                end, true)
+                                end)
                             end
                             UIManager:scheduleIn(60, _catalog_retry_timer_fn)
                         end
@@ -12297,12 +12312,20 @@ function Storefront:init()
     pcall(function() self:scheduleNotificationTimer() end)
 end
 
-local function runConductedCatalogSync(task_name)
+--- Runs an automatic catalog refresh as a low-priority Conductor job, so it waits for
+--- memory and is stopped if memory runs low while it works. Failures are only logged.
+--- Job names must be listed in storefront_net_catalog's AUTO_REFRESH_JOBS.
+---@param task_name string
+---@param on_finished function|nil function(ok, status), replaces the default follow-up
+---@param opts table|nil Passed to fetchAndUpdateCacheAsync
+local function runConductedCatalogSync(task_name, on_finished, opts)
     local CatalogClient = require("storefront_net_catalog")
     local run_sync = function(done)
         CatalogClient.fetchAndUpdateCacheAsync(nil, function(ok, status)
             if done then done() end
-            if ok then
+            if on_finished then
+                on_finished(ok, status)
+            elseif ok then
                 if status == "updated" and Storefront.instance and Storefront.instance.browser_menu then
                     Storefront.instance:refreshCurrentBrowserTab()
                 end
@@ -12312,15 +12335,16 @@ local function runConductedCatalogSync(task_name)
                     end
                 end)
             end
-        end, true)
+        end, true, opts)
     end
     local ok_cond, Conductor = pcall(require, "storefront_conductor")
     if ok_cond and Conductor and Conductor.requestSlot then
         Conductor.requestSlot({
             plugin = "storefront",
-            task = task_name or "catalog_sync",
+            task = task_name,
             priority = "idle_bg",
             subprocess = true,
+            dedupe_key = "storefront:" .. task_name,
             run = run_sync,
             cancel = function()
                 if CatalogClient.cancelCatalogFetch then
@@ -12332,6 +12356,7 @@ local function runConductedCatalogSync(task_name)
         run_sync()
     end
 end
+Storefront._runConductedCatalogSync = runConductedCatalogSync
 
 function Storefront:scheduleNotificationTimer()
     local ok_nm, NotificationMgr = pcall(require, "storefront_notification_mgr")

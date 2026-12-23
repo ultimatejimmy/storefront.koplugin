@@ -366,7 +366,7 @@ function StorefrontScreensavers.getCachedCatalog()
         local merged = nil
         if sf_items and #sf_items > 0 then
             local is_unified = false
-            for i = 1, math.min(#sf_items, 200) do
+            for i = 1, #sf_items do
                 if sf_items[i].source == "ReaderBackdrop" then
                     is_unified = true
                     break
@@ -689,7 +689,7 @@ function StorefrontScreensavers.fetchCatalog(callback)
 
     local sf_is_unified = false
     if sf_items and #sf_items > 0 then
-        for i = 1, math.min(#sf_items, 200) do
+        for i = 1, #sf_items do
             if sf_items[i].source == "ReaderBackdrop" then
                 sf_is_unified = true
                 break

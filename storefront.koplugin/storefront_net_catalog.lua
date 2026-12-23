@@ -165,6 +165,93 @@ function CatalogClient.invalidateFontStatusCache()
     _has_dedicated_fonts_cache = nil
 end
 
+-- After KOReader dies during an automatic refresh, further automatic refreshes wait this
+-- long, so reopening Storefront can't repeat the same crash straight away (#5102).
+local CRASH_WAIT_S = 24 * 3600
+local CRASH_WAIT_KEY = "catalog_auto_refresh_wait_until"
+local FONT_PREVIEWS_PENDING_KEY = "font_previews_pending"
+
+-- Conductor job names of the automatic catalog refreshes
+local AUTO_REFRESH_JOBS = {
+    ["storefront:bg_catalog_init"] = true,
+    ["storefront:bg_catalog_retry"] = true,
+    ["storefront:browser_catalog_sync"] = true,
+    ["storefront:legacy_catalog_recovery"] = true,
+    ["storefront:notification_catalog_sync"] = true,
+    ["storefront:network_connected_sync"] = true,
+}
+
+--- Starts the wait if the previous session ended abnormally during an automatic refresh.
+---@param report table|nil Conductor's previous-session report
+---@return boolean started
+function CatalogClient.noteInterruptedSession(report)
+    if type(report) ~= "table" or type(report.jobs) ~= "table" then return false end
+    for _, job in ipairs(report.jobs) do
+        if AUTO_REFRESH_JOBS[job] then
+            StorefrontSettings:saveSetting(CRASH_WAIT_KEY, os.time() + CRASH_WAIT_S)
+            StorefrontSettings:flush()
+            if StorefrontLogger then
+                StorefrontLogger.warn("Storefront: KOReader closed unexpectedly during " .. job .. "; automatic catalog refresh waits 24 hours")
+            end
+            return true
+        end
+    end
+    return false
+end
+
+---@return boolean
+function CatalogClient.isWaitingAfterCrash()
+    local wait_until = tonumber(StorefrontSettings:readSetting(CRASH_WAIT_KEY))
+    if not wait_until then return false end
+    local remaining = wait_until - os.time()
+    -- More than the full wait means the clock was moved back, so ignore it
+    return remaining > 0 and remaining <= CRASH_WAIT_S
+end
+
+function CatalogClient.clearCrashWait()
+    if StorefrontSettings:readSetting(CRASH_WAIT_KEY) == nil then return end
+    StorefrontSettings:delSetting(CRASH_WAIT_KEY)
+    StorefrontSettings:flush()
+end
+
+--- Whether the Fonts tab needs the previews bundle: never unpacked, or the font catalog
+--- changed in an automatic refresh, which leaves the bundle for later.
+---@return boolean
+function CatalogClient.needsFontPreviews()
+    return StorefrontSettings:readSetting(FONT_PREVIEWS_PENDING_KEY) == true
+        or not CatalogClient.hasExtractedFontPreviews()
+end
+
+local function setFontPreviewsPending(pending)
+    if (StorefrontSettings:readSetting(FONT_PREVIEWS_PENDING_KEY) == true) == pending then return end
+    if pending then
+        StorefrontSettings:saveSetting(FONT_PREVIEWS_PENDING_KEY, true)
+    else
+        StorefrontSettings:delSetting(FONT_PREVIEWS_PENDING_KEY)
+    end
+    StorefrontSettings:flush()
+end
+
+--- Whether a screensaver catalog file already includes ReaderBackdrop's items, which makes
+--- the separate ReaderBackdrop catalog redundant. Scans the text in chunks, without decoding.
+---@param path string
+---@return boolean
+function CatalogClient.fileIncludesReaderBackdrop(path)
+    local f = io.open(path, "rb")
+    if not f then return false end
+    local tail = ""
+    local found = false
+    while not found do
+        local chunk = f:read(65536)
+        if not chunk then break end
+        local text = tail .. chunk
+        found = text:find('"id"%s*:%s*"rb%-') ~= nil
+        tail = text:sub(-32)
+    end
+    f:close()
+    return found
+end
+
 function CatalogClient.isAsyncFetchInProgress()
     return CatalogClient._async_pid ~= nil
 end
@@ -1200,6 +1287,147 @@ function CatalogClient.fetchScreensaverCatalog(url_to_fetch)
     return nil, last_err
 end
 
+local function safeReplace(src, dest)
+    local f_test = io.open(src, "rb")
+    if not f_test then return false end
+    f_test:close()
+    os.remove(dest)
+    local ok_ren = os.rename(src, dest)
+    if ok_ren then return true end
+    -- Fallback if rename fails (e.g. FAT32 lock)
+    local sf, s_err = io.open(src, "rb")
+    if not sf then return false end
+    local df, d_err = io.open(dest, "wb")
+    if not df then sf:close(); return false end
+
+    local copy_ok = true
+    while copy_ok do
+        local chunk = sf:read(16384)
+        if not chunk then break end
+        copy_ok = df:write(chunk) ~= nil
+    end
+    copy_ok = copy_ok and df:flush() ~= nil
+    sf:close()
+    copy_ok = (df:close() ~= nil) and copy_ok
+    if not copy_ok then
+        -- Never leave a truncated cache file behind; the next read reseeds instead
+        os.remove(dest)
+        logger.warn("Storefront: failed to copy staged cache file into place:", dest)
+        return false
+    end
+    os.remove(src)
+    return true
+end
+
+local function catalogPaths()
+    local data_dir = DataStorage:getDataDir()
+    local staging = data_dir .. "/cache/Storefront/"
+    return {
+        plugins = { staging .. "storefront_plugins.json.tmp", staging .. "storefront_plugins.json" },
+        patches = { staging .. "storefront_patches.json.tmp", staging .. "storefront_patches.json" },
+        fonts = { staging .. "storefront_fonts.json.tmp", staging .. "storefront_fonts.json" },
+        ss = { staging .. "storefront_screensavers_catalog.json.tmp", data_dir .. "/cache/storefront_screensavers_catalog.json" },
+        rb = { staging .. "storefront_readerbackdrop_catalog.json.tmp", data_dir .. "/cache/storefront_readerbackdrop_catalog.json" },
+        col = { staging .. "storefront_collections_catalog.json.tmp", data_dir .. "/cache/storefront_collections_catalog.json" },
+    }
+end
+
+--- Reads which catalogs the child finished, from its "PART <name>" progress lines.
+---@param raw_msg string|nil
+---@return table finished set of catalog names
+local function finishedParts(raw_msg)
+    local parts = {}
+    for name in tostring(raw_msg or ""):gmatch("\nPART (%w+)") do
+        parts[name] = true
+    end
+    return parts
+end
+
+--- Keeps the catalogs a stopped fetch had already finished. Staging files of a catalog
+--- without a PART line may be truncated, so those are left for the caller to delete.
+---@param raw_msg string|nil what the child wrote before it was stopped
+---@return boolean kept_any
+function CatalogClient.keepFinishedCatalogs(raw_msg)
+    local parts = finishedParts(raw_msg)
+    if next(parts) == nil then return false end
+    local paths = catalogPaths()
+    local kept = {}
+    local all_ok = true
+    local function keep(name, path)
+        if safeReplace(path[1], path[2]) then
+            kept[name] = true
+        else
+            all_ok = false
+        end
+    end
+    if parts.main then
+        keep("main", paths.plugins)
+        keep("main", paths.patches)
+    end
+    -- The main catalog may also have filled in a missing fonts file
+    if parts.fonts then
+        keep("fonts", paths.fonts)
+    elseif parts.main and safeReplace(paths.fonts[1], paths.fonts[2]) then
+        kept.fonts = true
+    end
+    for _, name in ipairs({ "ss", "rb", "col" }) do
+        if parts[name] then keep(name, paths[name]) end
+    end
+    -- An ETag without its file would make the server say "not modified" forever
+    if all_ok then CatalogClient.applyEtagsFromChildMsg(raw_msg) end
+
+    if kept.main or kept.fonts then
+        if kept.fonts then _has_dedicated_fonts_cache = nil end
+        Cache.invalidate()
+    end
+    if parts.fonts and not parts.fp then setFontPreviewsPending(true) end
+    if parts.fp then
+        _has_extracted_previews_cache = nil
+        setFontPreviewsPending(false)
+    end
+    if kept.ss or kept.rb then
+        if kept.ss then CatalogClient.setLastFetchedScreensavers(os.time()) end
+        local ok_ss, StorefrontScreensavers = pcall(require, "storefront_screensavers_ui")
+        if ok_ss and StorefrontScreensavers and StorefrontScreensavers.invalidateMemCache then
+            StorefrontScreensavers.invalidateMemCache()
+        end
+    end
+    if kept.col then
+        CatalogClient.setLastFetchedCollections(os.time())
+        local ok_ss, StorefrontScreensavers = pcall(require, "storefront_screensavers_ui")
+        if ok_ss and StorefrontScreensavers and StorefrontScreensavers.invalidateCollectionsMemCache then
+            StorefrontScreensavers.invalidateCollectionsMemCache()
+        end
+    end
+
+    local names = {}
+    for name in pairs(kept) do names[#names + 1] = name end
+    table.sort(names)
+    if StorefrontLogger then
+        StorefrontLogger.info("Storefront: catalog fetch stopped early, kept finished catalogs: " .. table.concat(names, ", "))
+    end
+    return #names > 0
+end
+
+--- Logs free memory and this process's private memory, to show which stage of a refresh
+--- costs the most on a device that closes during one (#5102).
+---@param stage string
+local function logMemory(stage)
+    if not StorefrontLogger then return end
+    pcall(function()
+        local mem = require("storefront_utils").getMemoryInfo()
+        local private_kb = nil
+        local f = io.open("/proc/self/statm", "r")
+        if f then
+            local _, resident, shared = f:read("*number", "*number", "*number")
+            f:close()
+            if resident then private_kb = math.max(0, resident - (shared or 0)) * 4 end -- 4 KB pages
+        end
+        StorefrontLogger.info(string.format("Storefront: catalog refresh [%s]: %s KB free, %s KB private",
+            stage, tostring(mem and mem.available_kb), tostring(private_kb)))
+    end)
+end
+
 function CatalogClient.cancelAsyncFetch()
     local UIManager = require("ui/uimanager")
     if CatalogClient._poll_func then
@@ -1228,7 +1456,11 @@ function CatalogClient.cancelAsyncFetch()
             if not ok_ffi then ok_ffi, ffiutil = pcall(require, "ffiutil") end
             if ok_ffi and ffiutil then
                 local read_fn = ffiutil.readAllFromFD or ffiutil.readFromFD
-                if read_fn then pcall(read_fn, fd) end
+                local ok_read, raw_msg = false, nil
+                if read_fn then ok_read, raw_msg = pcall(read_fn, fd) end
+                if ok_read and type(raw_msg) == "string" then
+                    CatalogClient.keepFinishedCatalogs(raw_msg)
+                end
             end
         end)
     end
@@ -1237,6 +1469,8 @@ function CatalogClient.cancelAsyncFetch()
         local DataStorage = require("datastorage")
         local cache_dir = DataStorage:getDataDir() .. "/cache/Storefront"
         os.remove(cache_dir .. "/catalog_download.json.tmp")
+        os.remove(cache_dir .. "/fonts_download.json.tmp")
+        os.remove(cache_dir .. "/font_previews.zip.tmp")
         os.remove(cache_dir .. "/storefront_plugins.json.tmp")
         os.remove(cache_dir .. "/storefront_patches.json.tmp")
         os.remove(cache_dir .. "/storefront_fonts.json.tmp")
@@ -1573,11 +1807,25 @@ function CatalogClient.extractFontPreviewsArchive(bundle_path, target_dir)
     return extracted_any
 end
 
-function CatalogClient.fetchAndUpdateCacheAsync(url_to_fetch, callback, is_background)
+--- Refreshes every catalog in a child process. Catalogs are downloaded and checked one at
+--- a time, and each finished one is kept even if a later one fails or the child is stopped.
+---@param url_to_fetch string|nil
+---@param callback function|nil function(ok, status_or_err)
+---@param is_background boolean|nil Automatic refresh: respects low memory and the wait after a crash
+---@param opts table|nil { font_previews?: boolean } Automatic refreshes skip the font previews bundle unless set
+function CatalogClient.fetchAndUpdateCacheAsync(url_to_fetch, callback, is_background, opts)
     local GitHub = require("storefront_net_github")
     if GitHub and GitHub.isDirectApiEnabled and GitHub.isDirectApiEnabled() then
         logger.info("Storefront: skipping background catalog update because Direct API mode is active")
         if callback then callback(false, "Direct API mode active") end
+        return
+    end
+
+    local want_previews = not is_background or (opts ~= nil and opts.font_previews == true)
+
+    if is_background and CatalogClient.isWaitingAfterCrash() then
+        logger.info("Storefront: skipping automatic catalog refresh, KOReader closed unexpectedly during the last one")
+        if callback then callback(false, "waiting_after_crash") end
         return
     end
 
@@ -1667,24 +1915,48 @@ function CatalogClient.fetchAndUpdateCacheAsync(url_to_fetch, callback, is_backg
         CatalogClient._count_sink = {}
         local ok, err = xpcall(function()
             collectgarbage("collect")
-            local ok_dl, dl_status_or_err = CatalogClient.fetchCatalogToFile(target_url, staging_raw_catalog)
-            local ok_ss, ss_status_or_err = CatalogClient.fetchScreensaverCatalogToFile(staging_screensavers_file)
-            local ok_rb, rb_status_or_err = CatalogClient.fetchReaderBackdropCatalogToFile(staging_rb_file)
-            local ok_col, col_status_or_err = CatalogClient.fetchCollectionsCatalogToFile(staging_collections_file)
-            local ok_f, f_status_or_err = CatalogClient.fetchFontsCatalogToFile(staging_raw_fonts)
-            local ok_fp, fp_status_or_err = CatalogClient.fetchFontPreviewsBundleToFile(staging_previews_bundle)
+            logMemory("start")
 
-            local main_not_mod = (ok_dl and dl_status_or_err == "not_modified")
-            local ss_not_mod = (ok_ss and ss_status_or_err == "not_modified")
-            local rb_not_mod = (ok_rb and rb_status_or_err == "not_modified")
-            local col_not_mod = (ok_col and col_status_or_err == "not_modified")
-            local fonts_not_mod = (ok_f and f_status_or_err == "not_modified")
-            local fp_not_mod = (ok_fp and fp_status_or_err == "not_modified")
-
-            if main_not_mod and ss_not_mod and rb_not_mod and col_not_mod and fonts_not_mod and fp_not_mod then
-                if child_write_fd then ffiutil.writeToFD(child_write_fd, "OK_NOT_MODIFIED", true) end
-                return
+            -- Tells the parent a catalog is complete, so it survives a later failure.
+            -- One write below PIPE_BUF is atomic, so the parent never reads half a line.
+            local function finishPart(name, etag_key, ok_part)
+                if ok_part then
+                    if child_write_fd then
+                        ffiutil.writeToFD(child_write_fd, "\nPART " .. name .. CatalogClient.etagsToChildMsg() .. "\n")
+                    end
+                elseif etag_key then
+                    -- Not usable, so its ETag must not be saved either
+                    CatalogClient._etag_sink[etag_key] = nil
+                end
+                logMemory(name)
             end
+
+            local ok_f, f_status_or_err = CatalogClient.fetchFontsCatalogToFile(staging_raw_fonts)
+            local fonts_not_mod = (ok_f and f_status_or_err == "not_modified")
+            local fonts_proc_ok = false
+            if ok_f and f_status_or_err == "updated" then
+                local f_fonts = io.open(staging_raw_fonts, "rb")
+                if f_fonts then
+                    local fonts_content = f_fonts:read("*all")
+                    f_fonts:close()
+                    os.remove(staging_raw_fonts)
+                    local ok_dec_f, parsed_f = pcall(json.decode, fonts_content)
+                    fonts_content = nil
+                    local fonts_arr = ok_dec_f and type(parsed_f) == "table" and (parsed_f.fonts or parsed_f.repos or (#parsed_f > 0 and parsed_f or nil))
+                    if type(fonts_arr) == "table" and #fonts_arr > 0 then
+                        fonts_proc_ok = CatalogClient.processFontsDataToStaging(fonts_arr, staging_fonts_file, os.time())
+                    end
+                    parsed_f = nil
+                    fonts_arr = nil
+                    collectgarbage("collect")
+                end
+            else
+                os.remove(staging_raw_fonts)
+            end
+            if ok_f and not fonts_not_mod then finishPart("fonts", FONTS_CATALOG_ETAG_KEY, fonts_proc_ok) end
+
+            local ok_dl, dl_status_or_err = CatalogClient.fetchCatalogToFile(target_url, staging_raw_catalog)
+            local main_not_mod = (ok_dl and dl_status_or_err == "not_modified")
 
             local used_bundled = false
             if not ok_dl and not main_not_mod then
@@ -1709,27 +1981,6 @@ function CatalogClient.fetchAndUpdateCacheAsync(url_to_fetch, callback, is_backg
                         end
                     end
                 end
-            end
-
-            local fonts_proc_ok = false
-            if ok_f and f_status_or_err == "updated" then
-                local f_fonts = io.open(staging_raw_fonts, "rb")
-                if f_fonts then
-                    local fonts_content = f_fonts:read("*all")
-                    f_fonts:close()
-                    os.remove(staging_raw_fonts)
-                    local ok_dec_f, parsed_f = pcall(json.decode, fonts_content)
-                    fonts_content = nil
-                    local fonts_arr = ok_dec_f and type(parsed_f) == "table" and (parsed_f.fonts or parsed_f.repos or (#parsed_f > 0 and parsed_f or nil))
-                    if type(fonts_arr) == "table" and #fonts_arr > 0 then
-                        fonts_proc_ok = CatalogClient.processFontsDataToStaging(fonts_arr, staging_fonts_file, os.time())
-                    end
-                    parsed_f = nil
-                    fonts_arr = nil
-                    collectgarbage("collect")
-                end
-            else
-                os.remove(staging_raw_fonts)
             end
 
             local main_proc_ok = false
@@ -1764,6 +2015,11 @@ function CatalogClient.fetchAndUpdateCacheAsync(url_to_fetch, callback, is_backg
                 end
             end
 
+            -- The bundled list is a stopgap, so it is not reported as a finished catalog
+            if ok_dl and not main_not_mod and not used_bundled then finishPart("main", CATALOG_ETAG_KEY, main_proc_ok) end
+
+            local ok_ss, ss_status_or_err = CatalogClient.fetchScreensaverCatalogToFile(staging_screensavers_file)
+            local ss_not_mod = (ok_ss and ss_status_or_err == "not_modified")
             local ss_proc_ok = false
             if ok_ss and ss_status_or_err == "updated" then
                 local f_ss = io.open(staging_screensavers_file, "rb")
@@ -1784,6 +2040,16 @@ function CatalogClient.fetchAndUpdateCacheAsync(url_to_fetch, callback, is_backg
                     collectgarbage("collect")
                 end
             end
+
+            if ok_ss and not ss_not_mod then finishPart("ss", SCREENSAVER_CATALOG_ETAG_KEY, ss_proc_ok) end
+
+            -- The unified screensaver catalog already holds every ReaderBackdrop item
+            local rb_skipped = CatalogClient.fileIncludesReaderBackdrop(ss_proc_ok and staging_screensavers_file or final_screensavers_file)
+            local ok_rb, rb_status_or_err = true, "skipped"
+            if not rb_skipped then
+                ok_rb, rb_status_or_err = CatalogClient.fetchReaderBackdropCatalogToFile(staging_rb_file)
+            end
+            local rb_not_mod = rb_skipped or (ok_rb and rb_status_or_err == "not_modified")
 
             -- Validate RB staging file
             local rb_proc_ok = false
@@ -1806,6 +2072,11 @@ function CatalogClient.fetchAndUpdateCacheAsync(url_to_fetch, callback, is_backg
                     collectgarbage("collect")
                 end
             end
+
+            if ok_rb and not rb_not_mod then finishPart("rb", RB_CATALOG_ETAG_KEY, rb_proc_ok) end
+
+            local ok_col, col_status_or_err = CatalogClient.fetchCollectionsCatalogToFile(staging_collections_file)
+            local col_not_mod = (ok_col and col_status_or_err == "not_modified")
 
             -- Validate Collections staging file
             local col_proc_ok = false
@@ -1830,35 +2101,44 @@ function CatalogClient.fetchAndUpdateCacheAsync(url_to_fetch, callback, is_backg
                 end
             end
 
+            if ok_col and not col_not_mod then finishPart("col", COLLECTIONS_CATALOG_ETAG_KEY, col_proc_ok) end
+
+            local ok_fp, fp_status_or_err = true, "skipped"
+            if want_previews then
+                ok_fp, fp_status_or_err = CatalogClient.fetchFontPreviewsBundleToFile(staging_previews_bundle)
+            end
+            local fp_not_mod = (not want_previews) or (ok_fp and fp_status_or_err == "not_modified")
+
             -- Unpack font previews bundle if updated
             local fp_proc_ok = false
             if ok_fp and fp_status_or_err == "updated" then
                 fp_proc_ok = CatalogClient.extractFontPreviewsArchive(staging_previews_bundle, DataStorage:getDataDir() .. "/cache/Storefront/font_previews")
-                if not fp_proc_ok and CatalogClient._etag_sink then
-                    CatalogClient._etag_sink[FONT_PREVIEWS_ETAG_KEY] = nil
-                end
                 os.remove(staging_previews_bundle)
+                finishPart("fp", FONT_PREVIEWS_ETAG_KEY, fp_proc_ok)
             end
 
             collectgarbage("collect")
 
             local res_main = main_proc_ok and (used_bundled and "bundled" or "updated") or (main_not_mod and "not_modified" or ("err:" .. tostring(dl_status_or_err)))
             local res_ss = ss_proc_ok and "updated" or (ss_not_mod and "not_modified" or ("err:" .. tostring(ss_status_or_err)))
-            local res_rb = rb_proc_ok and "updated" or (rb_not_mod and "not_modified" or ("err:" .. tostring(rb_status_or_err)))
+            local res_rb = rb_proc_ok and "updated" or (rb_skipped and "skipped") or (rb_not_mod and "not_modified" or ("err:" .. tostring(rb_status_or_err)))
             local res_col = col_proc_ok and "updated" or (col_not_mod and "not_modified" or ("err:" .. tostring(col_status_or_err)))
             local res_fonts = fonts_proc_ok and "updated" or (fonts_not_mod and "not_modified" or ("err:" .. tostring(f_status_or_err)))
-            local res_fp = fp_proc_ok and "updated" or (fp_not_mod and "not_modified" or ("err:" .. tostring(fp_status_or_err)))
+            local res_fp = fp_proc_ok and "updated" or (not want_previews and "skipped") or (fp_not_mod and "not_modified" or ("err:" .. tostring(fp_status_or_err)))
 
             local result_msg
             if main_not_mod and ss_not_mod and rb_not_mod and col_not_mod and fonts_not_mod and fp_not_mod then
                 result_msg = "OK_NOT_MODIFIED"
             elseif main_proc_ok or ss_proc_ok or rb_proc_ok or col_proc_ok or fonts_proc_ok or fp_proc_ok then
                 result_msg = string.format("OK:main=%s,ss=%s,rb=%s,col=%s,fonts=%s,fp=%s", res_main, res_ss, res_rb, res_col, res_fonts, res_fp)
-            elseif main_not_mod or ss_not_mod or rb_not_mod or col_not_mod or fonts_not_mod or fp_not_mod then
+            -- A skipped catalog says nothing about the server, so it can't make a failed refresh look fine
+            elseif main_not_mod or ss_not_mod or (rb_not_mod and not rb_skipped) or col_not_mod or fonts_not_mod
+                or (fp_not_mod and want_previews) then
                 result_msg = string.format("OK_NOT_MODIFIED:main=%s,ss=%s,rb=%s,col=%s,fonts=%s,fp=%s", res_main, res_ss, res_rb, res_col, res_fonts, res_fp)
             else
                 result_msg = "ERR_DOWNLOAD: " .. tostring(dl_status_or_err)
             end
+            logMemory("child finished")
             if child_write_fd then ffiutil.writeToFD(child_write_fd, result_msg .. CatalogClient.etagsToChildMsg(), true) end
         end, debug.traceback)
 
@@ -1933,42 +2213,23 @@ function CatalogClient.fetchAndUpdateCacheAsync(url_to_fetch, callback, is_backg
                 end
             end)
             local child_msg = (ok_read and type(raw_msg) == "string" and raw_msg ~= "") and raw_msg or "SUBPROCESS_NO_MSG"
+            local parts = finishedParts(child_msg)
+            local etag_msg = child_msg
+            child_msg = child_msg:gsub("\nPART [^\n]*", ""):gsub("\nETAG [^\n]*", ""):gsub("\nCOUNT [^\n]*", ""):gsub("^\n+", "")
             logger.info("Storefront: catalog subprocess finished with msg:", tostring(child_msg))
             if StorefrontLogger then StorefrontLogger.info("Storefront: catalog subprocess finished with msg: " .. tostring(child_msg)) end
-            CatalogClient.applyEtagsFromChildMsg(child_msg)
-            child_msg = child_msg:gsub("\nETAG [^\n]*", ""):gsub("\nCOUNT [^\n]*", "")
 
-            local function safeReplace(src, dest)
-                local f_test = io.open(src, "rb")
-                if not f_test then return false end
-                f_test:close()
-                os.remove(dest)
-                local ok_ren = os.rename(src, dest)
-                if ok_ren then return true end
-                -- Fallback if rename fails (e.g. FAT32 lock)
-                local sf, s_err = io.open(src, "rb")
-                if not sf then return false end
-                local df, d_err = io.open(dest, "wb")
-                if not df then sf:close(); return false end
-
-                local copy_ok = true
-                while copy_ok do
-                    local chunk = sf:read(16384)
-                    if not chunk then break end
-                    copy_ok = df:write(chunk) ~= nil
-                end
-                copy_ok = copy_ok and df:flush() ~= nil
-                sf:close()
-                copy_ok = (df:close() ~= nil) and copy_ok
-                if not copy_ok then
-                    -- Never leave a truncated cache file behind; the next read reseeds instead
-                    os.remove(dest)
-                    logger.warn("Storefront: failed to copy staged cache file into place:", dest)
-                    return false
-                end
-                os.remove(src)
-                return true
+            -- The child died (or hit an error) partway: keep only what it had finished
+            if next(parts) ~= nil and not child_msg:find("^OK") then
+                if child_msg == "" then child_msg = "SUBPROCESS_NO_MSG" end
+                CatalogClient.keepFinishedCatalogs(etag_msg)
+                CatalogClient.cancelAsyncFetch() -- deletes the unfinished staging files
+                logger.warn("Storefront: catalog subprocess ended early:", child_msg)
+                if callback then callback(false, child_msg) end
+                return
             end
+            CatalogClient.applyEtagsFromChildMsg(etag_msg)
+            logMemory("before swap")
 
             local ok_swap_p = safeReplace(staging_plugins_file, final_plugins_file)
             local ok_swap_pt = safeReplace(staging_patches_file, final_patches_file)
@@ -1976,6 +2237,13 @@ function CatalogClient.fetchAndUpdateCacheAsync(url_to_fetch, callback, is_backg
             local ok_swap_ss = safeReplace(staging_screensavers_file, final_screensavers_file)
             local ok_swap_rb = safeReplace(staging_rb_file, final_rb_file)
             local ok_swap_col = safeReplace(staging_collections_file, final_collections_file)
+
+            if child_msg:find("fonts=updated", 1, true) and child_msg:find("fp=skipped", 1, true) then
+                setFontPreviewsPending(true)
+            elseif child_msg:find("fp=updated", 1, true) or child_msg:find("fp=not_modified", 1, true)
+                or (want_previews and child_msg == "OK_NOT_MODIFIED") then
+                setFontPreviewsPending(false)
+            end
 
             local is_ok_not_modified = (child_msg == "OK_NOT_MODIFIED" or child_msg:find("^OK_NOT_MODIFIED") ~= nil)
             local is_ok = (child_msg == "OK" or child_msg:find("^OK") ~= nil)
@@ -2005,6 +2273,7 @@ function CatalogClient.fetchAndUpdateCacheAsync(url_to_fetch, callback, is_backg
                     end)
                     StorefrontLogger.info(string.format("Storefront: screensavers catalog unchanged (HTTP 304 Not Modified, %d screensavers cached)", s_count))
                 end
+                CatalogClient.clearCrashWait()
                 if callback then callback(true, "not_modified") end
             elseif is_ok and (ok_swap_p or ok_swap_pt or ok_swap_f or ok_swap_ss or ok_swap_rb or ok_swap_col or child_msg:find("fp=updated", 1, true) ~= nil or is_ok_not_modified) then
                 if ok_swap_p or ok_swap_pt or ok_swap_f then
@@ -2086,6 +2355,8 @@ function CatalogClient.fetchAndUpdateCacheAsync(url_to_fetch, callback, is_backg
                 collectgarbage("step", 100)
                 logger.info("Storefront: background catalog update finished and cache swap complete")
                 if StorefrontLogger then StorefrontLogger.info("Storefront: background catalog update finished and cache swap complete") end
+                CatalogClient.clearCrashWait()
+                logMemory("after swap")
                 if callback then callback(true, "updated") end
             else
                 os.remove(staging_plugins_file)
