@@ -1792,8 +1792,14 @@ if ok_browser then
         local orig_isConnected = NetworkMgr.isConnected
         NetworkMgr.isConnected = function() return true end
 
-        MainStorefront._last_catalog_check_time = os.time()
-        MainStorefront:maybeCheckCatalogBackground()
+        do -- The refresh is a Conductor job; run it straight away
+            local Conductor = require("storefront_conductor")
+            local orig_requestSlot = Conductor.requestSlot
+            Conductor.requestSlot = function(task) task.run(function() end) end
+            MainStorefront._last_catalog_check_time = os.time()
+            MainStorefront:maybeCheckCatalogBackground()
+            Conductor.requestSlot = orig_requestSlot
+        end
         check("maybeCheckCatalogBackground triggers fetch for unfetched catalog despite recent check_time", fetch_attempted, true)
         CatalogClient.fetchAndUpdateCacheAsync = orig_fetchAsync
         NetworkMgr.isConnected = orig_isConnected

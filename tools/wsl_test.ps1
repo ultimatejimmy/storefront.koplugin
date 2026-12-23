@@ -242,6 +242,20 @@ function Run-Workflow {
         Write-Host "Offline Font Sync Tests FAILED." -ForegroundColor Red
         return $false
     }
+    Write-Host "Running Catalog Refresh unit tests..."
+    $CatalogRefreshTestCmd = "cd $AppDir && LUA_PATH='{0}/?.lua;./?.lua;./?/init.lua;frontend/?.lua;frontend/?/init.lua;libs/?.lua;common/?.lua;common/?/init.lua;;' ./luajit {0}/tests/storefront_catalog_refresh_test.lua" -f $WSLDest
+    wsl bash -c `"$CatalogRefreshTestCmd`"
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "Catalog Refresh Tests FAILED." -ForegroundColor Red
+        return $false
+    }
+    Write-Host "Running Catalog Routing unit tests..."
+    $CatalogRoutingTestCmd = "cd $AppDir && LUA_PATH='{0}/?.lua;./?.lua;./?/init.lua;frontend/?.lua;frontend/?/init.lua;libs/?.lua;common/?.lua;common/?/init.lua;;' ./luajit {0}/tests/storefront_catalog_routing_test.lua" -f $WSLDest
+    wsl bash -c `"$CatalogRoutingTestCmd`"
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "Catalog Routing Tests FAILED." -ForegroundColor Red
+        return $false
+    }
     Write-Host "Running Offline Cache matrix tests..."
     foreach ($CacheScenario in @("plugin-only", "patch-only", "complete", "empty", "worker-inspection", "direct-plugin-only", "no-bundled-patches")) {
         $OfflineCacheTestCmd = "cd $AppDir && LUA_PATH='{0}/?.lua;./?.lua;./?/init.lua;frontend/?.lua;frontend/?/init.lua;libs/?.lua;common/?.lua;common/?/init.lua;;' CACHE_SCENARIO={1} ./luajit {0}/tests/storefront_offline_cache_test.lua" -f $WSLDest, $CacheScenario
