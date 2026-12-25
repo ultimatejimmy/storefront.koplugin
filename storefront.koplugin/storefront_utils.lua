@@ -89,7 +89,8 @@ local function parseVersionDescriptor(v_str)
 
     local pre_info = nil
     if main_str and pre_str and pre_str ~= "" then
-        local pre_type, pre_num = pre_str:match("^([a-zA-Z]+)(%d*)$")
+        -- The number may follow a separator: "beta2", "beta.2" and "beta-2" are the same.
+        local pre_type, pre_num = pre_str:match("^([a-zA-Z]+)[%.%-_]?(%d*)$")
         if not pre_type then
             pre_type = pre_str
             pre_num = "0"
