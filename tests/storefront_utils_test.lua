@@ -60,6 +60,21 @@ describe("storefront_utils", function()
             assert.is_false(storefront_utils.isVersionNewer("1.0.0", "1.1.0"))
         end)
 
+        it("orders pre-releases with a dotted number, as in 1.0.0-beta.1", function()
+            local older_to_newer = {
+                "0.9.0", "1.0.0-dev.4", "1.0.0-dev.21", "1.0.0-alpha.2", "1.0.0-beta",
+                "1.0.0-beta.1", "1.0.0-beta2", "1.0.0-beta-3", "1.0.0-beta.10", "1.0.0-rc.1", "1.0.0",
+            }
+            for i, older in ipairs(older_to_newer) do
+                for j = i + 1, #older_to_newer do
+                    local newer = older_to_newer[j]
+                    assert.is_true(storefront_utils.isVersionNewer(newer, older), newer .. " > " .. older)
+                    assert.is_false(storefront_utils.isVersionNewer(older, newer), older .. " < " .. newer)
+                end
+            end
+            assert.is_false(storefront_utils.isVersionNewer("1.0.0-beta.2", "1.0.0-beta2"))
+        end)
+
         it("returns false for invalid inputs", function()
             assert.is_false(storefront_utils.isVersionNewer(nil, "1.0.0"))
             assert.is_false(storefront_utils.isVersionNewer("1.0.0", nil))
